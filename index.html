@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карта воронки · Академия iARPT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com/">
+<link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
+<link rel="stylesheet" href="./assets/fonts.css">
+<style>
+:root{
+  --cream:#F3ECDC; --cream-2:#EAE0CB; --paper:#FCFAF4;
+  --ink:#1A1A2E; --ink-2:#3A3F5A; --mute:#8A8FA8;
+  --orange:#FF6B35; --yellow:#FFB627; --plum:#4A1D7D; --sky:#B8D8E3;
+  --indigo:#364BE8; --green:#1DBE3A;
+  --line:rgba(26,26,46,0.12);
+  --conn:rgba(26,26,46,0.28);
+  --c-branch:#B97D0A; --c-nudge:#E0521E; --c-note:#6A33A0; --c-action:#168B30; --c-trigger:#2C7A9E;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Manrope',system-ui,sans-serif;color:var(--ink);background:var(--cream);}
+.serif{font-family:'Fraunces',serif;}
+.mono{font-family:'JetBrains Mono',monospace;}
+
+/* ===== viewport / canvas ===== */
+#viewport{position:fixed; inset:0; overflow:hidden; cursor:grab; background:var(--cream);}
+#viewport.grabbing{cursor:grabbing;}
+#canvas{
+  position:absolute; top:0; left:0; transform-origin:0 0;
+  background-color:var(--cream);
+  background-image:radial-gradient(rgba(26,26,46,0.10) 1.5px, transparent 1.5px);
+  background-size:28px 28px;
+}
+#connectors{position:absolute; top:0; left:0; pointer-events:none; overflow:visible;}
+
+/* ===== cards (generic premium) ===== */
+.node{position:absolute; will-change:transform;}
+.card{
+  background:var(--paper); border:1px solid rgba(26,26,46,0.10); border-radius:18px;
+  box-shadow:0 1px 2px rgba(26,26,46,.05), 0 10px 30px -12px rgba(26,26,46,.22), 0 3px 8px rgba(26,26,46,.05);
+  overflow:hidden;
+}
+.card .accent{display:none;}
+.card .head{display:flex; align-items:center; gap:11px; padding:15px 18px 4px;}
+.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(140deg,#FF8255,#DC4E1B);color:#fff;font-family:'Fraunces',serif;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 5px 12px -4px rgba(220,78,27,.55);}
+.who{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.who b{font-size:13.5px;font-weight:700;color:var(--ink);letter-spacing:-0.01em;}
+.who span{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);}
+.sysic{width:36px;height:36px;border-radius:11px;background:#E6F5EA;color:var(--c-action);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.whenchip{margin-left:auto;align-self:flex-start;font-size:10px;font-weight:800;color:var(--c-nudge);background:#FCE7DB;border:1px solid #F6CBB2;padding:4px 9px;border-radius:7px;white-space:nowrap;}
+.card .body{padding:9px 19px 16px; font-size:13.5px; line-height:1.55; color:var(--ink-2); white-space:pre-wrap;}
+
+/* media (refined placeholder) */
+.media{margin:8px 18px 2px; min-height:60px; display:flex; align-items:center; gap:13px; padding:11px 14px;
+  border:1px dashed rgba(26,26,46,.16); border-radius:13px; background:rgba(26,26,46,.022);}
+.media .mic{width:42px;height:42px;border-radius:11px;background:#fff;border:1px solid rgba(26,26,46,.08);display:flex;align-items:center;justify-content:center;color:var(--mute);flex-shrink:0;}
+.media .mtx{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.media .mt{font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);}
+.media .mc{font-size:12px;color:var(--ink-2);line-height:1.35;}
+
+/* buttons */
+.btns{display:flex; flex-direction:column; gap:7px; padding:4px 18px 16px;}
+.btn{font-size:12px; font-weight:700; border-radius:10px; padding:10px 14px; text-align:center; border:1px solid; line-height:1.3;
+  color:var(--indigo); background:#EEF1FF; border-color:#D2D9FF;}
+
+/* trigger (slim pill on spine) */
+.trigger{display:inline-flex; align-items:center; gap:9px; background:#fff; border:1px solid rgba(44,122,158,.28);
+  border-radius:99px; padding:8px 16px 8px 11px; box-shadow:0 8px 20px -12px rgba(44,122,158,.4); max-width:490px;}
+.trigger .ic{width:24px;height:24px;border-radius:50%;background:#E7F2F7;color:var(--c-trigger);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.trigger .ts{font-size:12px;color:var(--ink-2);line-height:1.35;}
+.trigger .ts b{color:var(--c-trigger);font-weight:800;text-transform:uppercase;font-size:10px;letter-spacing:.08em;}
+
+/* note (annotation, left lane) */
+.note{background:#FCFAF4; border:1px solid rgba(106,51,160,.18); border-left:3px solid var(--c-note);
+  border-radius:13px; padding:13px 16px; box-shadow:0 10px 26px -16px rgba(106,51,160,.4);}
+.note .nt{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--c-note);display:flex;align-items:center;gap:6px;margin-bottom:8px;}
+.note .nt::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c-note);flex-shrink:0;}
+.note ul{list-style:none;font-size:12px;color:var(--ink-2);line-height:1.5;}
+.note li{padding-left:13px;position:relative;margin-bottom:5px;}
+.note li::before{content:'·';position:absolute;left:2px;color:var(--c-note);font-weight:800;}
+.vars{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;}
+.vchip{font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:600;color:var(--c-note);background:#F4EDFB;border:1px solid #E2D2F2;border-radius:6px;padding:2px 7px;}
+
+/* dojim card */
+.nudge{border-left:3px solid var(--c-nudge);}
+.nudge .btn{color:var(--c-nudge);background:#FFEFE6;border-color:#F8CBB1;}
+
+/* action card */
+.action{border-left:3px solid var(--c-action);}
+.action ul{list-style:none;font-size:12.5px;color:var(--ink-2);margin:2px 0 4px;}
+.action li{padding-left:14px;position:relative;margin-bottom:5px;}
+.action li::before{content:'›';position:absolute;left:2px;color:var(--c-action);font-weight:800;}
+.action .resp{font-size:12.5px;color:var(--ink);white-space:pre-wrap;background:#EFF8F1;border:1px solid #C8E8D0;border-radius:11px;padding:11px 13px;margin:4px 18px 16px;}
+.action .vwrap{padding:0 18px 14px;}
+
+/* offer / finale tints */
+.offer{border-left:3px solid var(--orange);}
+.offer .btn{color:#fff;background:linear-gradient(135deg,#FF7A45,#E0521E);border-color:transparent;box-shadow:0 8px 18px -8px rgba(224,82,30,.6);}
+.finale{border-left:3px solid var(--plum);}
+.finale .btn{color:var(--plum);background:#F3ECFB;border-color:#DEC9F2;}
+
+/* ===== decision gateway (on spine) ===== */
+.gateway{position:relative; background:#FFFDF8; border:2px solid var(--c-branch);
+  border-radius:18px; padding:16px 22px 17px; box-shadow:0 16px 40px -18px rgba(185,125,10,.5), 0 2px 6px rgba(26,26,46,.06);
+  display:flex; flex-direction:column; align-items:center; text-align:center;}
+.gateway::before{content:''; position:absolute; top:-9px; left:50%; transform:translateX(-50%) rotate(45deg);
+  width:16px; height:16px; background:#FFFDF8; border-left:2px solid var(--c-branch); border-top:2px solid var(--c-branch); border-radius:3px;}
+.gateway .gw-eye{display:inline-flex; align-items:center; gap:6px; font-size:9.5px; font-weight:800; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--c-branch); margin-bottom:7px;}
+.gateway .gw-eye .dia{width:9px;height:9px;background:var(--c-branch);transform:rotate(45deg);border-radius:2px;}
+.gateway .gw-q{font-family:'Fraunces',serif; font-weight:600; font-size:19px; line-height:1.2; letter-spacing:-0.01em; color:var(--ink); white-space:nowrap;}
+.gateway .gw-when{font-size:11px; color:var(--mute); font-weight:600; margin-top:6px;}
+.gateway .gw-state{font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--c-branch); background:#FBF1DC;
+  border:1px solid #EAD9A8; border-radius:7px; padding:4px 9px; margin-top:12px;}
+
+/* edge labels (YES / NO pills on connectors) */
+.edgelabel{position:absolute; z-index:6; display:inline-flex; align-items:center; gap:7px;
+  border-radius:99px; padding:5px 12px 5px 7px; font-size:11px; font-weight:700; white-space:nowrap;
+  box-shadow:0 8px 20px -10px rgba(26,26,46,.4); border:1px solid;}
+.edgelabel .yn{font-family:'Fraunces',serif; font-weight:700; font-size:11px; width:20px;height:20px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;letter-spacing:0;}
+.edgelabel.yes{background:#EAF7EE; border-color:#B5E2BF; color:#147A2A;}
+.edgelabel.yes .yn{background:var(--c-action);}
+.edgelabel.no{background:#FCEAE0; border-color:#F6C6A8; color:#C0461A;}
+.edgelabel.no .yn{background:var(--c-nudge);}
+.edgelabel .el-sub{font-weight:600; opacity:.82;}
+
+/* ===== intro title card ===== */
+.intro{
+  background:linear-gradient(135deg,#1F2342,#13162B); color:var(--cream);
+  border-radius:22px; padding:30px 34px; box-shadow:0 30px 70px -28px rgba(0,0,0,.6);
+  position:relative; overflow:hidden;
+}
+.intro .eye{font-family:'Fraunces',serif;font-style:italic;color:var(--orange);font-size:16px;}
+.intro h1{font-family:'Fraunces',serif;font-weight:600;font-size:40px;line-height:1.02;letter-spacing:-0.025em;margin:8px 0 14px;}
+.intro p{font-size:14px;line-height:1.55;color:rgba(246,240,228,.82);max-width:430px;}
+.intro .prod{margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,.14);font-size:13px;color:rgba(246,240,228,.9);}
+.intro .prod b{font-family:'Fraunces',serif;font-size:16px;color:var(--cream);}
+.intro .spk{position:absolute;font-family:'Fraunces',serif;color:var(--orange);opacity:.5;}
+
+/* ===== phase banner ===== */
+.banner{
+  border-radius:20px; padding:24px 28px; color:#fff; position:relative; overflow:hidden;
+  box-shadow:0 24px 60px -26px rgba(0,0,0,.5);
+}
+.banner .pnum{font-family:'Fraunces',serif;font-weight:600;font-size:80px;line-height:.8;opacity:.22;position:absolute;right:22px;top:8px;}
+.banner .prange{font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;opacity:.85;}
+.banner .ptitle{font-family:'Fraunces',serif;font-weight:600;font-size:30px;line-height:1.04;margin:4px 0 8px;max-width:88%;}
+.banner .pblurb{font-size:13px;line-height:1.5;opacity:.95;max-width:92%;}
+
+/* ===== day pill ===== */
+.daypill{
+  display:inline-flex; align-items:center; gap:10px; background:var(--ink); color:var(--cream);
+  border-radius:99px; padding:9px 18px 9px 11px; box-shadow:0 12px 26px -12px rgba(26,26,46,.6); white-space:nowrap;
+}
+.daypill .dn{font-family:'Fraunces',serif;font-weight:600;font-size:14px;background:var(--orange);color:#fff;border-radius:99px;padding:3px 11px;}
+.daypill .ds{font-size:12.5px;font-weight:600;opacity:.92;}
+
+/* ===== condition (happy, on spine) ===== */
+.condspine{
+  display:inline-flex;align-items:center;gap:8px;background:#E9F7ED;border:1.5px solid #B5E2BF;
+  border-radius:99px;padding:7px 15px;color:var(--c-action);font-size:12px;font-weight:700;white-space:nowrap;
+  box-shadow:0 8px 20px -12px rgba(22,139,48,.5);
+}
+.condspine .st{font-family:'JetBrains Mono',monospace;font-size:10.5px;background:#fff;border:1px solid #B5E2BF;border-radius:6px;padding:1px 6px;}
+
+/* ===== branch condition label (on connector) ===== */
+.condlabel{
+  position:absolute; display:flex; flex-direction:column; gap:3px; max-width:230px;
+  background:#FFF; border:1.5px solid #EAD49B; border-radius:11px; padding:8px 11px;
+  box-shadow:0 10px 24px -12px rgba(185,125,10,.5); z-index:5;
+}
+.condlabel .cl-t{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c-branch);display:flex;align-items:center;gap:5px;}
+.condlabel .cl-c{font-size:12px;font-weight:600;color:var(--ink);line-height:1.3;}
+.condlabel .cl-s{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--c-branch);}
+.condlabel .cl-tag{align-self:flex-start;font-size:9px;font-weight:800;color:#fff;background:var(--c-branch);padding:1px 7px;border-radius:5px;}
+
+/* ===== tech hide ===== */
+body.hide-tech .note, body.hide-tech .vars{display:none;}
+body.hide-tech .conn-note{display:none;}
+
+/* ===== toolbar ===== */
+.toolbar{
+  position:fixed; top:18px; left:18px; right:18px; z-index:100;
+  display:flex; align-items:flex-start; gap:14px; pointer-events:none; flex-wrap:wrap;
+}
+.tb-brand{
+  pointer-events:auto; background:rgba(252,250,244,.9); backdrop-filter:blur(12px);
+  border:1px solid var(--line); border-radius:14px; padding:10px 16px; display:flex; align-items:baseline; gap:10px;
+  box-shadow:0 8px 24px -14px rgba(26,26,46,.4);
+}
+.tb-brand .eye{font-family:'Fraunces',serif;font-style:italic;color:var(--orange);font-size:12.5px;white-space:nowrap;}
+.tb-brand h2{font-family:'Fraunces',serif;font-weight:600;font-size:17px;letter-spacing:-0.01em;white-space:nowrap;}
+.tb-spacer{flex:1;}
+.tb-group{pointer-events:auto; display:flex; gap:6px; flex-wrap:wrap; align-items:center;
+  background:rgba(252,250,244,.9); backdrop-filter:blur(12px); border:1px solid var(--line);
+  border-radius:14px; padding:7px 9px; box-shadow:0 8px 24px -14px rgba(26,26,46,.4);}
+.tb-btn{
+  font:inherit; font-size:12.5px; font-weight:700; color:var(--ink-2); background:transparent;
+  border:1px solid transparent; border-radius:9px; padding:7px 12px; cursor:pointer; white-space:nowrap;
+  display:inline-flex; align-items:center; gap:6px;
+}
+.tb-btn:hover{background:var(--cream-2); color:var(--ink);}
+.tb-btn.on{background:var(--ink); color:var(--cream);}
+.tb-btn.icon{padding:7px 10px; font-size:15px; min-width:34px; justify-content:center;}
+.tb-zoom{font-size:12px;font-weight:700;color:var(--ink-2);min-width:46px;text-align:center;font-variant-numeric:tabular-nums;}
+.tb-sep{width:1px;height:22px;background:var(--line);margin:0 2px;}
+
+/* phase nav */
+.phasenav{
+  position:fixed; left:18px; bottom:18px; z-index:100; display:flex; flex-direction:column; gap:6px;
+  pointer-events:auto; background:rgba(252,250,244,.92); backdrop-filter:blur(12px);
+  border:1px solid var(--line); border-radius:14px; padding:9px; box-shadow:0 8px 24px -14px rgba(26,26,46,.4);
+  max-width:240px;
+}
+.phasenav .pnt{font-size:9.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);padding:2px 6px;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;}
+.phasenav .pnt .tg{margin-left:auto;font-size:12px;color:var(--ink-2);transition:transform .2s;}
+.phasenav.collapsed .pnt .tg{transform:rotate(-90deg);}
+.phasenav .pnlist{display:flex;flex-direction:column;gap:6px;}
+.phasenav.collapsed .pnlist{display:none;}
+.pnchip{
+  font-size:12px;font-weight:700;color:#fff;border:none;border-radius:9px;padding:8px 11px;cursor:pointer;text-align:left;
+  display:flex;align-items:center;gap:9px; transition:transform .12s,filter .15s;
+}
+.pnchip:hover{transform:translateX(2px);filter:brightness(1.07);}
+.pnchip .pn-n{font-family:'Fraunces',serif;opacity:.85;}
+
+/* legend overlay */
+.legend{
+  position:fixed; right:18px; top:74px; bottom:18px; width:340px; z-index:120;
+  background:rgba(252,250,244,.97); backdrop-filter:blur(16px); border:1px solid var(--line);
+  border-radius:18px; box-shadow:0 30px 70px -26px rgba(26,26,46,.5);
+  display:flex; flex-direction:column; transform:translateX(380px); transition:transform .3s cubic-bezier(.4,0,.2,1);
+}
+.legend.open{transform:translateX(0);}
+.legend-head{display:flex;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);}
+.legend-head h3{font-family:'Fraunces',serif;font-weight:600;font-size:18px;}
+.legend-head .x{margin-left:auto;background:none;border:none;font-size:20px;cursor:pointer;color:var(--mute);line-height:1;}
+.legend-body{overflow-y:auto;padding:18px 20px;}
+.legend-body h4{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:18px 0 10px;}
+.legend-body h4:first-child{margin-top:0;}
+.li{display:flex;gap:9px;align-items:flex-start;margin-bottom:9px;font-size:12.5px;color:var(--ink-2);line-height:1.4;}
+.li .ck{flex-shrink:0;font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;white-space:nowrap;}
+.lvar{display:flex;flex-direction:column;margin-bottom:9px;}
+.lvar .lv-k{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:var(--c-note);}
+.lvar .lv-d{font-size:12px;color:var(--ink-2);}
+.lrow{display:flex;flex-direction:column;margin-bottom:9px;}
+.lrow .lr-k{font-size:12.5px;font-weight:700;color:var(--ink);}
+.lrow .lr-v{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--c-nudge);}
+.lrules{list-style:none;font-size:12.5px;color:var(--ink-2);}
+.lrules li{padding-left:15px;position:relative;margin-bottom:7px;}
+.lrules li::before{content:'›';position:absolute;left:0;color:var(--orange);font-weight:800;}
+
+.hint{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:90;font-size:11.5px;color:var(--mute);
+  background:rgba(252,250,244,.85);border:1px solid var(--line);border-radius:99px;padding:7px 16px;pointer-events:none;
+  transition:opacity .5s;}
+
+/* ===== edit mode ===== */
+body.editing #viewport{cursor:default;}
+body.editing .node{cursor:grab;}
+body.editing .node.dragging{cursor:grabbing; z-index:50; box-shadow:0 24px 60px -18px rgba(26,26,46,.5)!important;}
+body.editing [contenteditable="true"]{cursor:text;}
+body.editing [contenteditable="true"]:hover{outline:1.5px dashed rgba(54,75,232,.45); outline-offset:2px; border-radius:4px;}
+body.editing [contenteditable="true"]:focus{outline:2px solid var(--indigo); outline-offset:2px; border-radius:4px; background:rgba(54,75,232,.05);}
+#editBtn.on{background:var(--indigo); color:#fff; border-color:var(--indigo);}
+#editHint{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60;
+  background:var(--ink); color:#fff; font-size:12px; font-weight:600; padding:9px 16px; border-radius:99px;
+  box-shadow:0 10px 30px -10px rgba(26,26,46,.6); display:none; pointer-events:none; max-width:90vw; text-align:center;}
+</style>
+<meta content="extension" property="gosuslugi.plugin.extension.content"></head>
+<body>
+
+<div id="viewport" class="">
+  <div id="canvas" style="width: 1780px; height: 12946px; transform: translate(279.244px, -758.206px) scale(0.610675);">
+    <svg id="connectors" width="1780" height="12946" viewBox="0 0 1780 12946"><defs>
+      <marker id="arrow" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse">
+        
+      </marker>
+      <marker id="arrowO" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse">
+        
+      </marker>
+      <marker id="arrowG" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse">
+        
+      </marker>
+      <marker id="arrowN" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse">
+        
+      </marker>
+    </defs><path d="M795,468 V528" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,673 V719" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,760 V784" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,834 V884" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,1322 V1372" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,1414 V1464" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,1855 V1905" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,2020 V2086" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,2201 V2267" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,2308 V2332" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,2469 V2535" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,2826 V2876" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,2926 V2976" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,3389 V3439" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,3576 V3642" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,3683 V3707" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,3749 V3799" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,4211 V4261" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,4376 V4442" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,4587 V4633" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,4674 V4698" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,4740 V4790" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,5199 V5249" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,5290 V5314" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,5748 V5798" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,5839 V5863" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,5978 V6044" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,6159 V6225" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,6370 V6416" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,6457 V6481" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,6531 V6581" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,6930 V6980" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,7022 V7072" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,7463 V7513" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,7554 V7578" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,7693 V7759" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,7874 V7940" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,8055 V8121" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,8236 V8302" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,8343 V8367" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,8482 V8548" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,8713 V8759" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,8800 V8824" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,9291 V9341" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,9382 V9406" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,9839 V9889" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,9930 V9954" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,10358 V10408" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,10604 V10650" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,10691 V10715" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,11192 V11242" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,11357 V11423" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,11705 V11755" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,11870 V11936" fill="none" stroke="#2A9F45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowG)"></path><path d="M795,11977 V12001" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M795,12418 V12468" fill="none" stroke="var(--conn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M560,918 H512 Q500,918 500,906 V924 Q500,912 488,912 H410" fill="none" stroke-dasharray="5 5" class="conn-note" stroke="rgba(106,51,160,.5)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M560,1498 H512 Q500,1498 500,1486 V1504 Q500,1492 488,1492 H410" fill="none" stroke-dasharray="5 5" class="conn-note" stroke="rgba(106,51,160,.5)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M955,1962.5 H1001 Q1015,1962.5 1015,1948.5 V1949 Q1015,1935 1029,1935 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M955,2143.5 H1001 Q1015,2143.5 1015,2157.5 V2276 Q1015,2290 1029,2290 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M560,2569 H512 Q500,2569 500,2557 V2575 Q500,2563 488,2563 H410" fill="none" stroke-dasharray="5 5" class="conn-note" stroke="rgba(106,51,160,.5)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M955,3507.5 H1001 Q1015,3507.5 1015,3493.5 V3483 Q1015,3469 1029,3469 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M955,4318.5 H1001 Q1015,4318.5 1015,4304.5 V4305 Q1015,4291 1029,4291 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M955,5920.5 H1001 Q1015,5920.5 1015,5906.5 V5907 Q1015,5893 1029,5893 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M955,6101.5 H1001 Q1015,6101.5 1015,6115.5 V6289 Q1015,6303 1029,6303 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M560,7106 H512 Q500,7106 500,7094 V7112 Q500,7100 488,7100 H410" fill="none" stroke-dasharray="5 5" class="conn-note" stroke="rgba(106,51,160,.5)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"></path><path d="M955,7635.5 H1001 Q1015,7635.5 1015,7621.5 V7622 Q1015,7608 1029,7608 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M996,7816.5 H1042 Q1056,7816.5 1056,7830.5 V7983 Q1056,7997 1070,7997 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M967.5,7997.5 H1013.5 Q1027.5,7997.5 1027.5,8011.5 V8432 Q1027.5,8446 1041.5,8446 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M955,8178.5 H1001 Q1015,8178.5 1015,8192.5 V8826 Q1015,8840 1029,8840 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M1400,9075 V9097" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M955,8424.5 H1001 Q1015,8424.5 1015,8438.5 V9489 Q1015,9503 1029,9503 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M1400,9822 V9844" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path><path d="M955,11812.5 H1001 Q1015,11812.5 1015,11798.5 V11799 Q1015,11785 1029,11785 H1180" fill="none" stroke="#E0521E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrowN)"></path></svg>
+  <div class="node" style="width: 470px; left: 560px; top: 130px;"><div class="intro">
+      <div class="eye">Полная карта сообщений, таймингов, развилок и дожимов</div>
+      <h1>Воронка продаж<br>в чат-боте</h1>
+      <p>Провести холодного подписчика от первого касания до покупки за 14–30 дней. Альтернативный путь — бесплатная стратегическая сессия с отделом продаж.</p>
+      <div class="prod">Продукт: <b>«Ловушки подсознания»</b><br>«Ловушки подсознания» — 3 тарифа: 1 990 / 2 990 / 4 990 ₽</div>
+      <div class="spk" style="top:24px;right:30px;font-size:30px">✦</div>
+      <div class="spk" style="bottom:30px;right:90px;font-size:18px">✦</div>
+    </div></div><div class="node" data-phase="0" style="width: 470px; left: 560px; top: 528px;"><div class="banner" style="background:linear-gradient(135deg,#4257EA,#2C3BBE)">
+      <div class="pnum">01</div>
+      <div class="prange">Фаза 01 · Дни 1–3</div>
+      <div class="ptitle">Знакомство</div>
+      <div class="pblurb">Знакомство с экспертом + Статья 1 + Видео 1, подготовка к Статье 2.</div>
+    </div></div><div class="node" style="left: 649px; top: 719px;"><div class="daypill"><span class="dn">День 1</span><span class="ds">Приветствие и первый контент</span></div></div><div class="node" style="left: 550px; top: 784px;"><div class="trigger"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg></span><span class="ts"><b>Триггер</b> &nbsp;Человек подписался на бота (реклама, Reels, ссылка) · Мгновенно</span></div></div><div class="node" style="width: 470px; left: 560px; top: 884px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      
+      <div class="body">Привет! 👋 Рада, что вы здесь. Меня зовут Анна Чернигова — я клинический психолог с 20 000+ часов практики и автор метода iARPT (репарационная психология). Более 15 000 человек уже прошли через нашу Академию.<br><br>И сейчас вы получите доступ к материалу, который объясняет, почему ваши знания о себе не превращаются в результат.<br><br>Но прежде — один вопрос. Что больше всего не даёт вам покоя прямо сейчас?</div>
+      <div class="btns"><div class="btn">💰 Деньги: доход замер, не могу пробить потолок</div><div class="btn">❤ Отношения: одиночество или повторяющиеся сценарии</div><div class="btn">🧩 Опора: нет уверенности, синдром самозванца, выгорание</div></div>
+    </div></div><div class="node" style="width: 320px; left: 90px; top: 884px;"><div class="note">
+      <div class="nt">Заметка спецу · Кнопки — выбор одного</div>
+      <ul><li>Зачем: сегментация. Дальнейшие сообщения персонализируем под выбор.</li><li>Данные: сохранить выбор в переменную {segment}.</li></ul>
+      <div class="vars"><span class="vchip">{segment}</span></div>
+    </div></div><div class="node" style="left: 637px; top: 1372px;"><div class="trigger"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg></span><span class="ts"><b>Триггер</b> &nbsp;Человек нажал кнопку · Мгновенно</span></div></div><div class="node" style="width: 470px; left: 560px; top: 1464px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      
+      <div class="body">Понимаю. И я точно знаю, почему это происходит.<br><br>Я подготовила для вас серию из 3 уроков. На каждой странице — видео и подробная статья под ним. Это не мотивационный контент. Это глубокая диагностика того, что на самом деле держит вашу жизнь на паузе.<br><br>Первый урок называется: «Ловушка интеллекта: Почему ваши знания не меняют вашу жизнь»<br><br>Время прохождения: ~15 минут. Но эти 15 минут могут перевернуть ваше понимание себя.</div>
+      <div class="btns"><div class="btn">СМОТРЕТЬ ВИДЕО И ЧИТАТЬ СТАТЬЮ 1</div></div>
+    </div></div><div class="node" style="width: 320px; left: 90px; top: 1464px;"><div class="note">
+      <div class="nt">Заметка спецу · Техническое</div>
+      <ul><li>Ссылка ведёт на страницу, где размещено видео + статья под ним.</li><li>Бот фиксирует: перешёл по ссылке = {article1_clicked: true}.</li><li>UTM-метка или пиксель на странице = {article1_read: true} (дочитал/досмотрел).</li></ul>
+      <div class="vars"><span class="vchip">{article1_clicked}</span><span class="vchip">{article1_read}</span></div>
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 1905px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Открыл Статью 1?</div>
+      
+      <div class="gw-state">{article1_clicked: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 1905px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · 1.1 — не открыл статью</span></div><span class="whenchip">через 4 часа</span></div>
+      
+      <div class="body">Кстати, один факт из первого урока, который удивляет всех:<br><br>Ваш мозг тратит 90% энергии не на работу, отношения или цели. А на удержание старых травм и защитных механизмов.<br><br>Вы устаёте не от жизни — а от внутренней войны, о которой даже не подозреваете. Хотите узнать, кто ведёт эту войну от вашего имени?</div>
+      <div class="btns"><div class="btn">СМОТРЕТЬ УРОК 1</div></div>
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 2086px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Открыл Статью 1?</div>
+      
+      <div class="gw-state">{article1_clicked: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 2260px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · 1.2 — не открыл статью</span></div><span class="whenchip">через 24 часа</span></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Скрин отзыва ученика: «Я прошла первый урок и впервые за 5 лет поняла, почему ничего не менялось»</span></div></div>
+      <div class="body">Этот отзыв пришёл вчера. Ирина — маркетолог, 3 образования, 2 сертификата коуча. Она всё знала про свои травмы. Но только из первого урока поняла, почему знание не равно изменение.<br><br>Урок займёт около 15 минут, но после неё вы посмотрите на свою жизнь другими глазами.</div>
+      <div class="btns"><div class="btn">СМОТРЕТЬ УРОК 1</div></div>
+    </div></div><div class="node" style="left: 619px; top: 2267px;"><div class="daypill"><span class="dn">День 2</span><span class="ds">Усиление + подготовка ко второй статье</span></div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 2332px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Прочитал Статью 1?</div>
+      <div class="gw-when">⏱ День 2, утро (10:00)</div>
+      <div class="gw-state">{article1_read: true}</div>
+    </div></div><div class="node" style="width: 470px; left: 560px; top: 2535px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      
+      <div class="body">Доброе утро! ☕ Вчера вы познакомились с «Внутренним телохранителем» — тем, кто управляет вашей жизнью из подвала подсознания.<br><br>Скажите честно — вы узнали себя в ком-то из героев? В Марине, которая всё знает и ничего не может изменить? В Дмитрии, который «ездит с ручником»? Или в том помогающем практике, который меняет чужие жизни, но не свою?<br><br>Напишите одно слово — кто вам ближе. Мне важно.</div>
+      
+    </div></div><div class="node" style="width: 320px; left: 90px; top: 2535px;"><div class="note">
+      <div class="nt">Заметка спецу · Зачем</div>
+      <ul><li>Вовлечение, микрокоммитмент. Любой ответ = повышение вовлечённости.</li><li>Не требуем развёрнутый ответ — одно слово достаточно.</li><li>Если ответил — {engaged: true}. Через 30 минут отправляем кейс.</li></ul>
+      <div class="vars"><span class="vchip">{engaged}</span></div>
+    </div></div><div class="node" style="left: 550px; top: 2876px;"><div class="trigger"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg></span><span class="ts"><b>Триггер</b> &nbsp;Человек ответил ИЛИ прошло 2 часа · Через 30 мин после ответа / через 2 ч если молчит</span></div></div><div class="node" style="width: 470px; left: 560px; top: 2976px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Скрин кейса: до/после или отзыв с конкретным результатом, релевантный сегменту {segment}</span></div></div>
+      <div class="body">Это Алексей. Успешный эксперт, который годами не мог выйти на сцену. Тело каменело, голос пропадал, мысли исчезали.<br><br>Курсы ораторского мастерства? Не помогли. Коуч? Не помог. Гипноз? 10 минут эффекта.<br><br>Потому что проблема была не в навыках. Проблема была в том, что его «телохранитель» записал в 3 года: «Если громко заявлю — меня отвергнут».<br><br>Как мы это нашли и что произошло дальше — во второй статье. Завтра утром пришлю 🙌</div>
+      
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 3439px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Прочитал Статью 1?</div>
+      <div class="gw-when">⏱ День 2</div>
+      <div class="gw-state">{article1_read: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 3439px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · 1.3 — прошёл день, статья не прочитана</span></div></div>
+      
+      <div class="body">Знаете, что общего у 80% людей, которые зашли в нашу воронку и НЕ стали проходить первый урок?<br><br>Их «Внутренний телохранитель» уже включился. Он говорит: «Не надо. Это опасно. Вдруг вы узнаете что-то, после чего придётся действовать».<br><br>Это и есть саботаж в действии. Прямо сейчас. В реальном времени.<br><br>Если вы чувствуете сопротивление — это хороший знак. Значит, материал попадает точно в цель.</div>
+      <div class="btns"><div class="btn">СМОТРЕТЬ УРОК 1 — 12 минут, которые стоят месяцев терапии</div></div>
+    </div></div><div class="node" style="left: 717px; top: 3642px;"><div class="daypill"><span class="dn">День 3</span><span class="ds">Статья 2</span></div></div><div class="node" style="left: 594px; top: 3707px;"><div class="trigger"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg></span><span class="ts"><b>Триггер</b> &nbsp;Условие: {article1_read: true} · День 3, утро (10:00)</span></div></div><div class="node" style="width: 470px; left: 560px; top: 3799px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      
+      <div class="body">Доброе утро! Вчера вы узнали, КТО управляет вашей жизнью из подвала подсознания. Сегодня — КАК это работает изнутри. И как это можно изменить.<br><br>Второй урок: «Анатомия изменений: Как метод iARPT перепрошивает сценарий вашей жизни»<br><br>Внутри:<br>• Три линзы, через которые iARPT видит «слона целиком»<br>• История Дмитрия — почему его доход каждый раз упирался в потолок (связь с событием в 5 лет)<br>• Практика, которую вы можете сделать прямо сейчас — и почувствовать, где застряла ваша энергия</div>
+      <div class="btns"><div class="btn">СМОТРЕТЬ ВИДЕО И ЧИТАТЬ СТАТЬЮ 2</div></div>
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 4261px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Открыл Статью 2?</div>
+      
+      <div class="gw-state">{article2_clicked: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 4261px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · 2.1</span></div></div>
+      
+      <div class="body">Во второй статье есть практика, которую можно сделать за 2 минуты. Прямо сейчас.<br><br>Закройте глаза. Представьте свою самую амбициозную цель — ту, что откладываете. Представьте, что она уже достигнута. И перенесите внимание в тело.<br><br>Что сжалось? Где замерло дыхание?<br><br>Если почувствовали хоть что-то — вы нашли свою соматическую подпись запрета. Что с ней делать — в статье.</div>
+      <div class="btns"><div class="btn">СМОТРЕТЬ УРОК 2</div></div>
+    </div></div><div class="node" data-phase="1" style="width: 470px; left: 560px; top: 4442px;"><div class="banner" style="background:linear-gradient(135deg,#3C93B8,#236A8B)">
+      <div class="pnum">02</div>
+      <div class="prange">Фаза 02 · Дни 4–7</div>
+      <div class="ptitle">Углубление доверия</div>
+      <div class="pblurb">Кейсы и социальное доказательство, разогрев к продаже, дожимы отставших.</div>
+    </div></div><div class="node" style="left: 630px; top: 4633px;"><div class="daypill"><span class="dn">День 4</span><span class="ds">Кейсы и социальное доказательство</span></div></div><div class="node" style="left: 626px; top: 4698px;"><div class="trigger"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg></span><span class="ts"><b>Триггер</b> &nbsp;Отправка по расписанию · День 4, утро</span></div></div><div class="node" style="width: 470px; left: 560px; top: 4790px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Видео-отзыв или скрин кейса — 60 сек</span></div></div>
+      <div class="body">Это Наталья. Психолог. 12 лет практики. Пришла в Академию с выгоранием и синдромом самозванца.<br><br>Через 3 месяца — подняла чек в 4 раза, набрала полную группу клиентов и впервые за годы чувствует, что имеет право называть себя профессионалом.<br><br>Не потому что «поверила в себя». А потому что мы нашли и отремонтировали то, что было сломано. Структурно.<br><br>Завтра я расскажу, как это работает. И как вы можете проверить метод на себе — за символическую стоимость.</div>
+      
+    </div></div><div class="node" style="left: 649px; top: 5249px;"><div class="daypill"><span class="dn">День 5</span><span class="ds">Ещё кейс + разогрев к продаже</span></div></div><div class="node" style="width: 470px; left: 560px; top: 5314px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Скрин: история трансформации — деньги/отношения, релевантно {segment}</span></div></div>
+      <div class="body">Вчера показала кейс Натальи. Сегодня — Дмитрий. Предприниматель. 42 года. Доход стабильно упирался в 500к — и каждый раз случалась «авария».<br><br>Мы нашли: в 5 лет он видел, как отец разорился. Детский мозг записал: «Много денег = катастрофа». 37 лет этот код работал. Безотказно. Незаметно.<br><br>После репарации — доход пробил потолок. Без «усилия». Без «мотивации». Просто тормоз отпустился.<br><br>Хотите найти свой код? Завтра отправлю третий урок — там будет конкретное предложение 👇</div>
+      
+    </div></div><div class="node" style="left: 653.5px; top: 5798px;"><div class="daypill"><span class="dn">Дни 6–7</span><span class="ds">Дожимы для тех, кто отстал</span></div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 5863px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Прочитал Статью 2?</div>
+      
+      <div class="gw-state">{article2_read: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 5863px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · не читал статью 2</span></div><span class="whenchip">День 6</span></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Скрин отзыва: «После второго урока я впервые почувствовала, где в теле живёт мой страх. Это было как рентген»</span></div></div>
+      <div class="body">Второй урок — это не просто текст. Там есть практика, после которой вы физически почувствуете, что вас держит.<br><br>Попробуйте. 15 минут. Если ничего не почувствуете — значит, у вашего «телохранителя» железная хватка. И это тоже диагноз 😉</div>
+      <div class="btns"><div class="btn">СМОТРЕТЬ УРОК 2</div></div>
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 6044px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Отвечает на сообщения?</div>
+      
+      <div class="gw-state">{engaged: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 6273px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · читает, но молчит</span></div><span class="whenchip">День 7</span></div>
+      
+      <div class="body">Я заметила, что вы прошли оба урока, но пока молчите. Это нормально. Анализировать — это то, что вы умеете лучше всего. Именно об этом был первый урок 🙂<br><br>Я не прошу вас «поверить». Я предлагаю проверить. Завтра отправлю конкретное предложение — и вы сами решите, стоит ли 12 минут вашего времени.</div>
+      
+    </div></div><div class="node" data-phase="2" style="width: 470px; left: 560px; top: 6225px;"><div class="banner" style="background:linear-gradient(135deg,#FF7A45,#E0521E)">
+      <div class="pnum">03</div>
+      <div class="prange">Фаза 03 · Дни 8–11</div>
+      <div class="ptitle">Продажа</div>
+      <div class="pblurb">Продающая статья 3 + оффер, дожимы по 4 веткам, финальные дожимы перед дедлайном.</div>
+    </div></div><div class="node" style="left: 646.5px; top: 6416px;"><div class="daypill"><span class="dn">День 8</span><span class="ds">Статья 3 (продающая) + Оффер</span></div></div><div class="node" style="left: 550px; top: 6481px;"><div class="trigger"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg></span><span class="ts"><b>Триггер</b> &nbsp;Условие: {article1_read: true} (минимум первую прочитал) · День 8, утро (10:00)</span></div></div><div class="node" style="width: 470px; left: 560px; top: 6581px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      
+      <div class="body">Доброе утро! Вы уже знаете, что держит вас на месте и как это устроено. Сегодня — самое важное. Я расскажу:<br>• Полную карту 6 модулей Академии iARPT<br>• Программу «Ловушки подсознания» — 6 шагов, которые позволят вам проверить метод на себе<br>• Что конкретно вы получите на каждом шаге<br>• И почему это стоит в десятки раз меньше, чем вы думаете<br><br>Третий урок: «Система iARPT: Архитектура вашего возвращения к себе»</div>
+      <div class="btns"><div class="btn">СМОТРЕТЬ ВИДЕО И ЧИТАТЬ СТАТЬЮ 3</div></div>
+    </div></div><div class="node" style="left: 575px; top: 6980px;"><div class="trigger"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg></span><span class="ts"><b>Триггер</b> &nbsp;Дочитал статью 3 = {article3_read: true} · Через 30 минут</span></div></div><div class="node" style="width: 470px; left: 560px; top: 7072px;"><div class="card msg offer">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Оффер · спецпредложение 48 ч</span></div></div>
+      
+      <div class="body">Вы дочитали до конца. Значит, что-то внутри откликнулось 🙏<br><br>Программа «Ловушки подсознания» — это 6 шагов глубокой работы с вашей структурой. На базе Первого модуля Академии.<br><br>Сейчас действует специальная цена:<br>🟢 Старт — 1 990 ₽ (вместо 4 990)<br>🟣 Глубина — 2 990 ₽ (вместо 7 990) — самый популярный<br>🟡 Трансформация — 4 990 ₽ (вместо 12 990) — с персональной сессией<br><br>Спецпредложение действует 48 часов.</div>
+      <div class="btns"><div class="btn">ВЫБРАТЬ ТАРИФ И ПОЛУЧИТЬ ДОСТУП</div></div>
+    </div></div><div class="node" style="width: 320px; left: 90px; top: 7072px;"><div class="note">
+      <div class="nt">Заметка спецу · Техническое — страница оплаты</div>
+      <ul><li>Бот фиксирует:</li><li>{payment_page_visited: true} — перешёл на страницу оплаты</li><li>{order_created: true} — начал оформление заказа</li><li>{paid: true} — оплатил</li></ul>
+      <div class="vars"><span class="vchip">{payment_page_visited}</span><span class="vchip">{order_created}</span><span class="vchip">{paid}</span></div>
+    </div></div><div class="node" style="left: 643px; top: 7513px;"><div class="daypill"><span class="dn">День 9</span><span class="ds">Дожимы после оффера — 4 ветки</span></div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 7578px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения · Ветка А</div>
+      <div class="gw-q">Открыл Статью 3?</div>
+      
+      <div class="gw-state">{article3_clicked: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 7578px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · 3.1 — не открыл статью 3</span></div><span class="whenchip">через 8 часов</span></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Скрин отзыва: «Я наконец перестала себя ненавидеть за прокрастинацию. Оказалось, мой саботаж — это не слабость, а защита»</span></div></div>
+      <div class="body">В третьей статье я раскрываю программу «Ловушки подсознания» — 6 практических шагов.<br><br>Стоимость входа — от 1 990 ₽. Это меньше, чем один поход к психологу.</div>
+      <div class="btns"><div class="btn">СМОТРЕТЬ УРОК 3</div></div>
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 594px; top: 7759px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения · Ветка Б</div>
+      <div class="gw-q">Перешёл на оплату?</div>
+      
+      <div class="gw-state">{article3_read: true} И {payment_page_visited: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 7967px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · 3.2 — прочитал, не перешёл на оплату</span></div><span class="whenchip">День 9, вечер</span></div>
+      
+      <div class="body">Я заметила, что вы прошли третий урок. Если внутри есть сомнение — это нормально. Ваш «телохранитель» сейчас говорит: «Подожди. Проанализируй. Не торопись». Это его работа.<br><br>Но вот факт: анализ без действия — это ещё одна форма саботажа. Именно об этом был первый урок.<br><br>Вы можете начать с самого доступного тарифа — 1 990 ₽. Это цена двух чашек кофе. Если метод не откликнется — вы потеряете 1 990 ₽. Если откликнется — вы найдёте то, что искали годами.</div>
+      <div class="btns"><div class="btn">ПОЛУЧИТЬ ДОСТУП</div></div>
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 622.5px; top: 7940px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения · Ветка В</div>
+      <div class="gw-q">Оплатил?</div>
+      
+      <div class="gw-state">{payment_page_visited: true} И {paid: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 8416px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · 3.3 — был на странице, не купил</span></div><span class="whenchip">через 2 часа</span></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Скрин: отзыв человека, который долго сомневался и потом написал «жалею только что не начал раньше»</span></div></div>
+      <div class="body">Вы зашли на страницу — значит, интерес есть. Что остановило?<br><br>Если есть вопросы — напишите, я отвечу лично.<br><br>Спецпредложение от 1 990 ₽ активно ещё [XX] часов.</div>
+      <div class="btns"><div class="btn">ЗАВЕРШИТЬ ОФОРМЛЕНИЕ</div></div>
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 8121px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения · Ветка Г</div>
+      <div class="gw-q">Завершил оплату?</div>
+      
+      <div class="gw-state">{order_created: true} И {paid: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 8810px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · 3.4 — заказ создан, не оплачен</span></div><span class="whenchip">через 1 час</span></div>
+      
+      <div class="body">Вижу, что вы начали оформление, но не завершили 🙏<br><br>Возможно, что-то пошло не так технически? Если проблема с оплатой — напишите, мы поможем.<br><br>Ваш заказ сохранён. Осталось только завершить.</div>
+      <div class="btns"><div class="btn">ЗАВЕРШИТЬ ОПЛАТУ</div></div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 9097px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · 3.5 — заказ не оплачен</span></div><span class="whenchip">через 12 часов</span></div>
+      
+      <div class="body">Ваш заказ всё ещё ждёт вас. Я понимаю — решение требует внутренней готовности.<br><br>Но помните: именно сейчас действует минимальная цена. Завтра она изменится.<br><br>1 990 ₽ — это не инвестиция в «ещё один курс». Это инвестиция в понимание того, почему все предыдущие курсы не работали.</div>
+      <div class="btns"><div class="btn">ЗАВЕРШИТЬ ОПЛАТУ</div></div>
+    </div></div><div class="node" style="left: 615px; top: 8302px;"><div class="daypill"><span class="dn">Дни 10–11</span><span class="ds">Финальные дожимы перед дедлайном</span></div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 8367px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Купил до дедлайна?</div>
+      
+      <div class="gw-state">{paid: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 9473px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · дедлайн</span></div><span class="whenchip">День 10, вечер</span></div>
+      
+      <div class="body">Через 12 часов специальная цена на «Ловушки подсознания» закроется.<br><br>Я не буду давить. Это не в моём стиле и не в духе iARPT. Но я хочу, чтобы вы приняли решение осознанно, а не по инерции.<br><br>Спросите себя: через 6 месяцев — я хочу быть в той же точке? Или я готов(а) сделать один шаг?<br><br>От 1 990 ₽. Последний день.</div>
+      <div class="btns"><div class="btn">ПОЛУЧИТЬ ДОСТУП</div></div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 9844px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим · финальный</span></div><span class="whenchip">День 11, утро</span></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Скрин: 2–3 коротких отзыва подряд — «лучшее вложение в себя», «наконец поняла корень», «алгоритм за 60 секунд реально работает»</span></div></div>
+      <div class="body">Сегодня последний день спецпредложения.<br><br>15 000 человек уже внутри системы. Вопрос только один: вы — с нами?</div>
+      <div class="btns"><div class="btn">ПОЛУЧИТЬ ДОСТУП — последний день</div></div>
+    </div></div><div class="node" data-phase="3" style="width: 470px; left: 560px; top: 8548px;"><div class="banner" style="background:linear-gradient(135deg,#7E45B8,#4A1D7D)">
+      <div class="pnum">04</div>
+      <div class="prange">Фаза 04 · Дни 12–21</div>
+      <div class="ptitle">Пост-дедлайн дожимы</div>
+      <div class="pblurb">Спецпредложение закончилось, цена остаётся доступной. Работаем через ценность и новые кейсы. Частота: 1 сообщение в 2–3 дня.</div>
+    </div></div><div class="node" style="left: 678px; top: 8759px;"><div class="daypill"><span class="dn">День 13</span><span class="ds">Кейс + напоминание</span></div></div><div class="node" style="width: 470px; left: 560px; top: 8824px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Видео-отзыв 60 сек или скрин</span></div></div>
+      <div class="body">Елена, 45 лет. Предприниматель. Двое детей. С виду — «сильная женщина». Внутри — пустота. 2 года терапии. Всё поняла. Ничего не изменилось.<br><br>Через метод iARPT мы нашли, что маленькая Лена не получила безусловной любви. И всю жизнь компенсировала это достижениями. Провели репарацию.<br><br>Сегодня: «Впервые в жизни я чувствую, что мне не нужно ничего доказывать, чтобы иметь право быть».<br><br>Программа «Ловушки подсознания» — от 1 990 ₽. Ваш первый шаг.</div>
+      <div class="btns"><div class="btn">ПОЛУЧИТЬ ДОСТУП</div></div>
+    </div></div><div class="node" style="left: 682.5px; top: 9341px;"><div class="daypill"><span class="dn">День 16</span><span class="ds">Контент-ценность</span></div></div><div class="node" style="width: 470px; left: 560px; top: 9406px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      
+      <div class="body">Кстати, хочу поделиться одной мыслью.<br><br>Многие думают, что саботаж — это лень. Но лень — это симптом, а не причина.<br><br>Когда 90% вашей энергии уходит на подавление тревоги, удержание маски и внутреннюю войну с «телохранителем» — на действия просто не остаётся топлива.<br><br>Это не вопрос дисциплины. Это вопрос структуры.<br><br>Программа «Ловушки подсознания» начинается именно с этого — с диагностики вашего «Сценария безопасности». 6 шагов. От 1 990 ₽.</div>
+      <div class="btns"><div class="btn">УЗНАТЬ ПОДРОБНЕЕ</div></div>
+    </div></div><div class="node" style="left: 665.5px; top: 9889px;"><div class="daypill"><span class="dn">День 19</span><span class="ds">Срочность + новый кейс</span></div></div><div class="node" style="width: 470px; left: 560px; top: 9954px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Скрин кейса — релевантный {segment}</span></div></div>
+      <div class="body">Каждую неделю я получаю десятки таких сообщений. Люди пишут: «Почему я не сделал(а) это раньше?»<br><br>Не потому что «волшебная таблетка». А потому что впервые в жизни они увидели корень — а не симптомы. И корень оказался конкретным, понятным и — ремонтируемым.<br><br>Если вы всё ещё думаете — я понимаю. Но время работает против нерешённых проблем.</div>
+      <div class="btns"><div class="btn">ПОЛУЧИТЬ ДОСТУП — «Ловушки подсознания»</div></div>
+    </div></div><div class="node" data-phase="4" style="width: 470px; left: 560px; top: 10408px;"><div class="banner" style="background:linear-gradient(135deg,#27A648,#0F6E26)">
+      <div class="pnum">05</div>
+      <div class="prange">Фаза 05 · Дни 22–30</div>
+      <div class="ptitle">Альтернативный путь — сессия с ОП</div>
+      <div class="pblurb">Человек прошёл всю воронку, но не купил. Переключаемся на бесплатную стратегическую сессию с отделом продаж. Частота: 1 сообщение в 2–3 дня, всего 3–4 касания.</div>
+    </div></div><div class="node" style="left: 659.5px; top: 10650px;"><div class="daypill"><span class="dn">День 22</span><span class="ds">Переключение на сессию</span></div></div><div class="node" style="width: 470px; left: 560px; top: 10715px;"><div class="card msg">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Сообщение бота</span></div></div>
+      
+      <div class="body">Я заметила, что вы читали мои материалы, но пока не приняли решение. И это нормально. Возможно, вам нужен не курс, а конкретный разговор о вашей ситуации.<br><br>Я подготовила для вас возможность пройти бесплатную стратегическую сессию с консультантом нашей Академии. Это 30–40 минут, в которые мы:<br>• Проведём экспресс-диагностику вашего «Сценарного кода»<br>• Определим, какой дефицит блокирует ваш рост прямо сейчас<br>• Составим индивидуальный план — что конкретно делать в вашей ситуации<br><br>Без обязательств. Без давления. Просто честный разговор о вас. Хотите записаться?</div>
+      <div class="btns"><div class="btn">ДА, ХОЧУ СЕССИЮ</div><div class="btn">НЕТ, ПОКА НЕ ГОТОВ(А)</div></div>
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 11242px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Хочет сессию с ОП?</div>
+      
+      <div class="gw-state">{session_interested: true}</div>
+    </div></div><div class="node" style="width: 440px; left: 560px; top: 11423px;"><div class="card action">
+      <div class="head"><span class="sysic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12.5l4 4L19 7"></path></svg></span><div class="who"><b>Действие системы</b><span>Действие — передача лида</span></div></div>
+      <div class="body" style="white-space:normal"><ul><li>Отправить анкету / ссылку на запись.</li><li>Передать лид в отдел продаж с данными: {segment}, {articles_read}, {engaged}.</li></ul></div>
+      <div class="resp">Отлично! Заполните короткую анкету (2 минуты), и мы подберём для вас удобное время.<br>👉 ЗАПОЛНИТЬ АНКЕТУ</div>
+      <div class="vwrap"><div class="vars"><span class="vchip">{session_interested}</span><span class="vchip">{session_booked}</span></div></div>
+    </div></div><div class="node" style="width: auto; min-width: 320px; left: 635px; top: 11755px;"><div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения</div>
+      <div class="gw-q">Хочет сессию с ОП?</div>
+      
+      <div class="gw-state">{session_interested: false}</div>
+    </div></div><div class="node" style="width: 440px; left: 1180px; top: 11755px;"><div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим</span></div><span class="whenchip">День 25</span></div>
+      <div class="media"><span class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.6"></circle><path d="M21 15l-5-5L4.5 20.5"></path></svg></span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">Скрин: отзыв человека, который прошёл сессию и получил конкретный план</span></div></div>
+      <div class="body">Это Михаил. Он тоже сомневался. Записался на сессию «просто попробовать». Через 35 минут у него был чёткий план: какой дефицит блокирует его доход и что конкретно с этим делать.<br><br>Через 2 месяца написал: «Это были лучшие 35 минут за последние 5 лет».<br><br>Сессия бесплатная. 30–40 минут. Конкретный план для вашей ситуации.</div>
+      <div class="btns"><div class="btn">ЗАПИСАТЬСЯ НА СЕССИЮ</div></div>
+    </div></div><div class="node" style="left: 678.5px; top: 11936px;"><div class="daypill"><span class="dn">День 28</span><span class="ds">Финальное касание</span></div></div><div class="node" style="width: 470px; left: 560px; top: 12001px;"><div class="card msg finale">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Финальное сообщение</span></div></div>
+      
+      <div class="body">Это моё последнее сообщение в этой серии. Я не буду писать вам каждый день и не буду давить. Это не в духе iARPT — мы работаем с готовностью, а не с манипуляцией.<br><br>Но я хочу, чтобы вы знали: дверь открыта. Если когда-нибудь вы почувствуете, что готовы — вот два пути:<br><br>📖 Программа «Ловушки подсознания» — самостоятельная работа, от 1 990 ₽ → ПОЛУЧИТЬ ДОСТУП<br>📞 Бесплатная стратегическая сессия — личный разговор о вашей ситуации → ЗАПИСАТЬСЯ<br><br>Я верю, что наша встреча — не случайность. До встречи, когда вы будете готовы.<br><br>С заботой, Анна Чернигова 💜</div>
+      
+    </div></div><div class="node" style="width: 470px; left: 560px; top: 12468px;"><div class="card action">
+    <div class="accent" style="background:var(--c-action)"></div>
+    <div class="head"><span class="tagchip">🎉 После оплаты · онбординг</span></div>
+    <div class="body" style="font-family:&#39;JetBrains Mono&#39;,monospace;font-size:11px;color:var(--c-action);padding-bottom:2px">Триггер: {paid: true} · Мгновенно</div>
+    <div class="resp">🎉 Поздравляю! Вы сделали первый шаг к себе настоящему(ей). Ваш доступ к программе «Ловушки подсознания» активирован.<br>👉 ПЕРЕЙТИ К ПЕРВОМУ УРОКУ<br><br>Важно:<br>• Проходите уроки строго по порядку<br>• Не торопитесь — дайте себе время осознать<br>• Записывайте инсайты в тетрадь<br><br>Вводный урок займёт 5 минут и задаст правильный настрой на всю программу. До встречи на первом шаге! 🙏</div>
+  </div></div><div class="edgelabel yes" style="left: 710px; top: 2026px;"><span class="yn">ДА</span><span class="el-sub">Открыл — идёт дальше</span></div><div class="edgelabel yes" style="left: 710px; top: 2207px;"><span class="yn">ДА</span><span class="el-sub">Открыл — идёт дальше</span></div><div class="edgelabel yes" style="left: 704px; top: 2475px;"><span class="yn">ДА</span><span class="el-sub">Да — продолжаем День 2</span></div><div class="edgelabel yes" style="left: 704px; top: 3582px;"><span class="yn">ДА</span><span class="el-sub">Прочитал — идёт дальше</span></div><div class="edgelabel yes" style="left: 710px; top: 4382px;"><span class="yn">ДА</span><span class="el-sub">Открыл — идёт дальше</span></div><div class="edgelabel yes" style="left: 704px; top: 5984px;"><span class="yn">ДА</span><span class="el-sub">Прочитал — идёт дальше</span></div><div class="edgelabel yes" style="left: 704px; top: 6165px;"><span class="yn">ДА</span><span class="el-sub">Вовлечён — идёт дальше</span></div><div class="edgelabel yes" style="left: 719px; top: 7699px;"><span class="yn">ДА</span><span class="el-sub">Открыл — к офферу</span></div><div class="edgelabel yes" style="left: 700.5px; top: 7880px;"><span class="yn">ДА</span><span class="el-sub">Перешёл — на стр. оплаты</span></div><div class="edgelabel yes" style="left: 712px; top: 8061px;"><span class="yn">ДА</span><span class="el-sub">Оплатил — онбординг</span></div><div class="edgelabel yes" style="left: 712px; top: 8242px;"><span class="yn">ДА</span><span class="el-sub">Оплатил — онбординг</span></div><div class="edgelabel yes" style="left: 719px; top: 8488px;"><span class="yn">ДА</span><span class="el-sub">Купил — онбординг</span></div><div class="edgelabel yes" style="left: 706px; top: 11363px;"><span class="yn">ДА</span><span class="el-sub">Да — передаём лид в ОП</span></div><div class="edgelabel yes" style="left: 709.5px; top: 11876px;"><span class="yn">ДА</span><span class="el-sub">Да — запись на сессию</span></div><div class="edgelabel no" style="left: 971px; top: 1946.5px;"><span class="yn">НЕТ</span><span class="el-sub">Не открыл за 4 ч</span></div><div class="edgelabel no" style="left: 971px; top: 2127.5px;"><span class="yn">НЕТ</span><span class="el-sub">Не открыл и за 24 ч</span></div><div class="edgelabel no" style="left: 971px; top: 3491.5px;"><span class="yn">НЕТ</span><span class="el-sub">Не прочитал за сутки</span></div><div class="edgelabel no" style="left: 971px; top: 4302.5px;"><span class="yn">НЕТ</span><span class="el-sub">Не открыл за 6 ч</span></div><div class="edgelabel no" style="left: 971px; top: 5904.5px;"><span class="yn">НЕТ</span><span class="el-sub">Не прочитал к Дню 6</span></div><div class="edgelabel no" style="left: 971px; top: 6085.5px;"><span class="yn">НЕТ</span><span class="el-sub">Читает, но молчит</span></div><div class="edgelabel no" style="left: 971px; top: 7619.5px;"><span class="yn">НЕТ</span><span class="el-sub">Не открыл</span></div><div class="edgelabel no" style="left: 1012px; top: 7800.5px;"><span class="yn">НЕТ</span><span class="el-sub">Прочитал, не перешёл</span></div><div class="edgelabel no" style="left: 983.5px; top: 7981.5px;"><span class="yn">НЕТ</span><span class="el-sub">Был на стр., не купил</span></div><div class="edgelabel no" style="left: 971px; top: 8162.5px;"><span class="yn">НЕТ</span><span class="el-sub">Заказ создан, не оплачен</span></div><div class="edgelabel no" style="left: 971px; top: 8408.5px;"><span class="yn">НЕТ</span><span class="el-sub">Не купил</span></div><div class="edgelabel no" style="left: 971px; top: 11796.5px;"><span class="yn">НЕТ</span><span class="el-sub">Нет / молчит 48 ч</span></div></div>
+</div>
+
+<div class="toolbar">
+  <div class="tb-brand"><span class="eye">Академия iARPT · Анна Чернигова</span><h2>Карта воронки</h2></div>
+  <div class="tb-spacer"></div>
+  <div class="tb-group">
+    <button class="tb-btn icon" id="zOut" title="Уменьшить">–</button>
+    <span class="tb-zoom" id="zVal">61%</span>
+    <button class="tb-btn icon" id="zIn" title="Увеличить">+</button>
+    <span class="tb-sep"></span>
+    <button class="tb-btn" id="fit">Читать</button>
+    <button class="tb-btn" id="fitAll">Обзор</button>
+    <button class="tb-btn on" id="techBtn">Заметки спецу</button>
+    <button class="tb-btn" id="legendBtn">Легенда</button>
+    <span class="tb-sep"></span>
+    <button class="tb-btn" id="editBtn" title="Включить редактирование текста и перемещение карточек">✏️ Редактировать</button>
+  </div>
+  <div class="tb-group edit-only" id="editTools" style="display:none">
+    <button class="tb-btn" id="exportBtn" title="Скачать файл с вашими правками">⬇ Экспорт</button>
+    <button class="tb-btn" id="importBtn" title="Загрузить ранее сохранённый файл правок">⬆ Импорт</button>
+    <button class="tb-btn" id="resetBtn" title="Сбросить все правки к исходному виду">↺ Сброс</button>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+  </div>
+</div>
+
+<div class="phasenav" id="phasenav"><div class="pnt" id="pnToggle">Фазы<span class="tg">▾</span></div><div class="pnlist" id="pnlist"><button class="pnchip" style="background: rgb(66, 87, 234);"><span class="pn-n">01</span> Знакомство</button><button class="pnchip" style="background: rgb(60, 147, 184);"><span class="pn-n">02</span> Углубление доверия</button><button class="pnchip" style="background: rgb(255, 122, 69);"><span class="pn-n">03</span> Продажа</button><button class="pnchip" style="background: rgb(126, 69, 184);"><span class="pn-n">04</span> Пост-дедлайн дожимы</button><button class="pnchip" style="background: rgb(39, 166, 72);"><span class="pn-n">05</span> Альтернативный путь — сессия с ОП</button></div></div>
+
+<aside class="legend" id="legend">
+  <div class="legend-head"><h3 class="serif">Легенда и сводка</h3><button class="x" id="legendX">×</button></div>
+  <div class="legend-body" id="legendBody"><h4>Типы узлов</h4><div class="li"><span class="ck" style="color:var(--indigo);background:#EAEDFF">🤖 Сообщение бота</span><span>основной текст пользователю</span></div><div class="li"><span class="ck" style="color:var(--c-trigger);background:#E7F2F7">⏰ Триггер</span><span>когда / по какому событию слать</span></div><div class="li"><span class="ck" style="color:var(--c-branch);background:#FBF1DC">◆ Развилка (решение)</span><span>узел с двумя исходами ДА/НЕТ</span></div><div class="li"><span class="ck" style="color:var(--c-nudge);background:#FFE6D9">🔥 Дожим</span><span>догоняющее сообщение</span></div><div class="li"><span class="ck" style="color:var(--c-action);background:#EAF7EE">✅ Действие</span><span>что делает система</span></div><div class="li"><span class="ck" style="color:var(--c-note);background:#F4EDFB">📋 Заметка спецу</span><span>тех-инструкция + переменные</span></div><h4>Переменные бота</h4><div class="lvar"><span class="lv-k">{segment}</span><span class="lv-d">выбранная тема (деньги / отношения / опора)</span></div><div class="lvar"><span class="lv-k">{article1_clicked}</span><span class="lv-d">нажал ссылку на статью 1</span></div><div class="lvar"><span class="lv-k">{article1_read}</span><span class="lv-d">прошёл урок 1 (видео + статья)</span></div><div class="lvar"><span class="lv-k">{article2_clicked / article2_read}</span><span class="lv-d">аналогично уроку 2</span></div><div class="lvar"><span class="lv-k">{article3_clicked / article3_read}</span><span class="lv-d">аналогично уроку 3</span></div><div class="lvar"><span class="lv-k">{engaged}</span><span class="lv-d">отвечал на вопросы бота</span></div><div class="lvar"><span class="lv-k">{payment_page_visited}</span><span class="lv-d">перешёл на страницу оплаты</span></div><div class="lvar"><span class="lv-k">{order_created}</span><span class="lv-d">начал оформление заказа</span></div><div class="lvar"><span class="lv-k">{paid}</span><span class="lv-d">оплатил</span></div><div class="lvar"><span class="lv-k">{session_interested}</span><span class="lv-d">хочет сессию с ОП</span></div><div class="lvar"><span class="lv-k">{session_booked}</span><span class="lv-d">записался на сессию</span></div><h4>Тайминги дожимов</h4><div class="lrow"><span class="lr-k">Не открыл контент</span><span class="lr-v">через 4 ч → 24 ч → 48 ч</span></div><div class="lrow"><span class="lr-k">Открыл, не дочитал</span><span class="lr-v">через 8 ч</span></div><div class="lrow"><span class="lr-k">Дочитал, не перешёл на оплату</span><span class="lr-v">через 12 ч</span></div><div class="lrow"><span class="lr-k">Был на странице оплаты, не купил</span><span class="lr-v">через 2 ч → 12 ч → 24 ч</span></div><div class="lrow"><span class="lr-k">Создал заказ, не оплатил</span><span class="lr-v">через 1 ч → 6 ч → 24 ч</span></div><h4>Частота и правила</h4><ul class="lrules"><li>Фаза 1–3 (активная): 1–2 сообщения в день</li><li>Фаза 4 (пост-дедлайн): 1 сообщение в 2–3 дня</li><li>Фаза 5 (альтернатива): 1 сообщение в 3–4 дня</li><li>НЕ отправлять сообщения с 22:00 до 09:00</li><li>Если человек читает ночью — дожим утром следующего дня</li></ul></div>
+</aside>
+
+<div class="hint" id="hint" style="opacity: 0;">Тяните — двигать · колесо/щипок — масштаб</div>
+<div id="editHint">Режим правки: кликните по тексту, чтобы изменить · тяните карточку за край, чтобы переместить · изменения сохраняются автоматически</div>
+
+<script>
+/* ВОРОНКА ПРОДАЖ В ЧАТ-БОТЕ — Академия iARPT, Анна Чернигова
+   Структурированные данные для схемы. Каждая фаза → дни → узлы.
+   Типы узлов: trigger | message | note | branch | nudge | action
+   В branch вложены узлы ветки (обычно nudge/action). */
+
+window.FUNNEL = {
+  meta: {
+    title: "Воронка продаж в чат-боте",
+    brand: "Академия iARPT · Анна Чернигова",
+    product: "«Ловушки подсознания» — 3 тарифа: 1 990 / 2 990 / 4 990 ₽",
+    goal: "Провести холодного подписчика от первого касания до покупки за 14–30 дней. Альтернативный путь — бесплатная стратегическая сессия с отделом продаж.",
+  },
+
+  variables: [
+    ["segment", "выбранная тема (деньги / отношения / опора)"],
+    ["article1_clicked", "нажал ссылку на статью 1"],
+    ["article1_read", "прошёл урок 1 (видео + статья)"],
+    ["article2_clicked / article2_read", "аналогично уроку 2"],
+    ["article3_clicked / article3_read", "аналогично уроку 3"],
+    ["engaged", "отвечал на вопросы бота"],
+    ["payment_page_visited", "перешёл на страницу оплаты"],
+    ["order_created", "начал оформление заказа"],
+    ["paid", "оплатил"],
+    ["session_interested", "хочет сессию с ОП"],
+    ["session_booked", "записался на сессию"],
+  ],
+
+  timings: [
+    ["Не открыл контент", "через 4 ч → 24 ч → 48 ч"],
+    ["Открыл, не дочитал", "через 8 ч"],
+    ["Дочитал, не перешёл на оплату", "через 12 ч"],
+    ["Был на странице оплаты, не купил", "через 2 ч → 12 ч → 24 ч"],
+    ["Создал заказ, не оплатил", "через 1 ч → 6 ч → 24 ч"],
+  ],
+
+  rules: [
+    "Фаза 1–3 (активная): 1–2 сообщения в день",
+    "Фаза 4 (пост-дедлайн): 1 сообщение в 2–3 дня",
+    "Фаза 5 (альтернатива): 1 сообщение в 3–4 дня",
+    "НЕ отправлять сообщения с 22:00 до 09:00",
+    "Если человек читает ночью — дожим утром следующего дня",
+  ],
+
+  phases: [
+    /* ===================== ФАЗА 1 ===================== */
+    {
+      num: "01", color: "indigo",
+      title: "Знакомство",
+      range: "Дни 1–3",
+      blurb: "Знакомство с экспертом + Статья 1 + Видео 1, подготовка к Статье 2.",
+      days: [
+        {
+          label: "День 1", sub: "Приветствие и первый контент",
+          nodes: [
+            { type: "trigger", trigger: "Человек подписался на бота (реклама, Reels, ссылка)", send: "Мгновенно" },
+            {
+              type: "message",
+              text: "Привет! 👋 Рада, что вы здесь. Меня зовут Анна Чернигова — я клинический психолог с 20 000+ часов практики и автор метода iARPT (репарационная психология). Более 15 000 человек уже прошли через нашу Академию.\n\nИ сейчас вы получите доступ к материалу, который объясняет, почему ваши знания о себе не превращаются в результат.\n\nНо прежде — один вопрос. Что больше всего не даёт вам покоя прямо сейчас?",
+              buttons: ["💰 Деньги: доход замер, не могу пробить потолок", "❤ Отношения: одиночество или повторяющиеся сценарии", "🧩 Опора: нет уверенности, синдром самозванца, выгорание"],
+            },
+            {
+              type: "note", title: "Кнопки — выбор одного",
+              lines: [
+                "Зачем: сегментация. Дальнейшие сообщения персонализируем под выбор.",
+                "Данные: сохранить выбор в переменную {segment}.",
+              ],
+              vars: ["segment"],
+            },
+            { type: "trigger", trigger: "Человек нажал кнопку", send: "Мгновенно" },
+            {
+              type: "message",
+              text: "Понимаю. И я точно знаю, почему это происходит.\n\nЯ подготовила для вас серию из 3 уроков. На каждой странице — видео и подробная статья под ним. Это не мотивационный контент. Это глубокая диагностика того, что на самом деле держит вашу жизнь на паузе.\n\nПервый урок называется: «Ловушка интеллекта: Почему ваши знания не меняют вашу жизнь»\n\nВремя прохождения: ~15 минут. Но эти 15 минут могут перевернуть ваше понимание себя.",
+              buttons: ["👉 СМОТРЕТЬ ВИДЕО И ЧИТАТЬ СТАТЬЮ 1"],
+            },
+            {
+              type: "note", title: "Техническое",
+              lines: [
+                "Ссылка ведёт на страницу, где размещено видео + статья под ним.",
+                "Бот фиксирует: перешёл по ссылке = {article1_clicked: true}.",
+                "UTM-метка или пиксель на странице = {article1_read: true} (дочитал/досмотрел).",
+              ],
+              vars: ["article1_clicked", "article1_read"],
+            },
+            {
+              type: "branch", condition: "Прошло 4 часа, человек НЕ нажал на ссылку", q:"Открыл Статью 1?", noLabel:"Не открыл за 4 ч", yesLabel:"Открыл — идёт дальше", state: "{article1_clicked: false}",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим 1.1 — не открыл статью", when: "через 4 часа",
+                  text: "Кстати, один факт из первого урока, который удивляет всех:\n\nВаш мозг тратит 90% энергии не на работу, отношения или цели. А на удержание старых травм и защитных механизмов.\n\nВы устаёте не от жизни — а от внутренней войны, о которой даже не подозреваете. Хотите узнать, кто ведёт эту войну от вашего имени?",
+                  buttons: ["👉 СМОТРЕТЬ УРОК 1"],
+                },
+              ],
+            },
+            {
+              type: "branch", condition: "Прошло 24 часа, всё ещё не открыл", q:"Открыл Статью 1?", noLabel:"Не открыл и за 24 ч", yesLabel:"Открыл — идёт дальше", state: "{article1_clicked: false}",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим 1.2 — не открыл статью", when: "через 24 часа",
+                  media: "Скрин отзыва ученика: «Я прошла первый урок и впервые за 5 лет поняла, почему ничего не менялось»",
+                  text: "Этот отзыв пришёл вчера. Ирина — маркетолог, 3 образования, 2 сертификата коуча. Она всё знала про свои травмы. Но только из первого урока поняла, почему знание не равно изменение.\n\nУрок займёт около 15 минут, но после неё вы посмотрите на свою жизнь другими глазами.",
+                  buttons: ["👉 СМОТРЕТЬ УРОК 1"],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: "День 2", sub: "Усиление + подготовка ко второй статье",
+          nodes: [
+            {
+              type: "branch", condition: "Человек прочитал статью 1", state: "{article1_read: true}", happy: true, q:"Прочитал Статью 1?", yesLabel:"Да — продолжаем День 2",
+              when: "День 2, утро (10:00)",
+              nodes: [
+                {
+                  type: "message",
+                  text: "Доброе утро! ☕ Вчера вы познакомились с «Внутренним телохранителем» — тем, кто управляет вашей жизнью из подвала подсознания.\n\nСкажите честно — вы узнали себя в ком-то из героев? В Марине, которая всё знает и ничего не может изменить? В Дмитрии, который «ездит с ручником»? Или в том помогающем практике, который меняет чужие жизни, но не свою?\n\nНапишите одно слово — кто вам ближе. Мне важно.",
+                },
+                {
+                  type: "note", title: "Зачем",
+                  lines: [
+                    "Вовлечение, микрокоммитмент. Любой ответ = повышение вовлечённости.",
+                    "Не требуем развёрнутый ответ — одно слово достаточно.",
+                    "Если ответил — {engaged: true}. Через 30 минут отправляем кейс.",
+                  ],
+                  vars: ["engaged"],
+                },
+                { type: "trigger", trigger: "Человек ответил ИЛИ прошло 2 часа", send: "Через 30 мин после ответа / через 2 ч если молчит" },
+                {
+                  type: "message",
+                  media: "Скрин кейса: до/после или отзыв с конкретным результатом, релевантный сегменту {segment}",
+                  text: "Это Алексей. Успешный эксперт, который годами не мог выйти на сцену. Тело каменело, голос пропадал, мысли исчезали.\n\nКурсы ораторского мастерства? Не помогли. Коуч? Не помог. Гипноз? 10 минут эффекта.\n\nПотому что проблема была не в навыках. Проблема была в том, что его «телохранитель» записал в 3 года: «Если громко заявлю — меня отвергнут».\n\nКак мы это нашли и что произошло дальше — во второй статье. Завтра утром пришлю 🙌",
+                },
+              ],
+            },
+            {
+              type: "branch", condition: "Человек НЕ прочитал статью 1", state: "{article1_read: false}", when: "День 2", q:"Прочитал Статью 1?", noLabel:"Не прочитал за сутки", yesLabel:"Прочитал — идёт дальше",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим 1.3 — прошёл день, статья не прочитана",
+                  text: "Знаете, что общего у 80% людей, которые зашли в нашу воронку и НЕ стали проходить первый урок?\n\nИх «Внутренний телохранитель» уже включился. Он говорит: «Не надо. Это опасно. Вдруг вы узнаете что-то, после чего придётся действовать».\n\nЭто и есть саботаж в действии. Прямо сейчас. В реальном времени.\n\nЕсли вы чувствуете сопротивление — это хороший знак. Значит, материал попадает точно в цель.",
+                  buttons: ["👉 СМОТРЕТЬ УРОК 1 — 12 минут, которые стоят месяцев терапии"],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: "День 3", sub: "Статья 2",
+          nodes: [
+            { type: "trigger", trigger: "Условие: {article1_read: true}", send: "День 3, утро (10:00)" },
+            {
+              type: "message",
+              text: "Доброе утро! Вчера вы узнали, КТО управляет вашей жизнью из подвала подсознания. Сегодня — КАК это работает изнутри. И как это можно изменить.\n\nВторой урок: «Анатомия изменений: Как метод iARPT перепрошивает сценарий вашей жизни»\n\nВнутри:\n• Три линзы, через которые iARPT видит «слона целиком»\n• История Дмитрия — почему его доход каждый раз упирался в потолок (связь с событием в 5 лет)\n• Практика, которую вы можете сделать прямо сейчас — и почувствовать, где застряла ваша энергия",
+              buttons: ["👉 СМОТРЕТЬ ВИДЕО И ЧИТАТЬ СТАТЬЮ 2"],
+            },
+            {
+              type: "branch", condition: "Через 6 часов НЕ перешёл", state: "{article2_clicked: false}", q:"Открыл Статью 2?", noLabel:"Не открыл за 6 ч", yesLabel:"Открыл — идёт дальше",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим 2.1",
+                  text: "Во второй статье есть практика, которую можно сделать за 2 минуты. Прямо сейчас.\n\nЗакройте глаза. Представьте свою самую амбициозную цель — ту, что откладываете. Представьте, что она уже достигнута. И перенесите внимание в тело.\n\nЧто сжалось? Где замерло дыхание?\n\nЕсли почувствовали хоть что-то — вы нашли свою соматическую подпись запрета. Что с ней делать — в статье.",
+                  buttons: ["👉 СМОТРЕТЬ УРОК 2"],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+
+    /* ===================== ФАЗА 2 ===================== */
+    {
+      num: "02", color: "sky",
+      title: "Углубление доверия",
+      range: "Дни 4–7",
+      blurb: "Кейсы и социальное доказательство, разогрев к продаже, дожимы отставших.",
+      days: [
+        {
+          label: "День 4", sub: "Кейсы и социальное доказательство",
+          nodes: [
+            { type: "trigger", trigger: "Отправка по расписанию", send: "День 4, утро" },
+            {
+              type: "message",
+              media: "Видео-отзыв или скрин кейса — 60 сек",
+              text: "Это Наталья. Психолог. 12 лет практики. Пришла в Академию с выгоранием и синдромом самозванца.\n\nЧерез 3 месяца — подняла чек в 4 раза, набрала полную группу клиентов и впервые за годы чувствует, что имеет право называть себя профессионалом.\n\nНе потому что «поверила в себя». А потому что мы нашли и отремонтировали то, что было сломано. Структурно.\n\nЗавтра я расскажу, как это работает. И как вы можете проверить метод на себе — за символическую стоимость.",
+            },
+          ],
+        },
+        {
+          label: "День 5", sub: "Ещё кейс + разогрев к продаже",
+          nodes: [
+            {
+              type: "message",
+              media: "Скрин: история трансформации — деньги/отношения, релевантно {segment}",
+              text: "Вчера показала кейс Натальи. Сегодня — Дмитрий. Предприниматель. 42 года. Доход стабильно упирался в 500к — и каждый раз случалась «авария».\n\nМы нашли: в 5 лет он видел, как отец разорился. Детский мозг записал: «Много денег = катастрофа». 37 лет этот код работал. Безотказно. Незаметно.\n\nПосле репарации — доход пробил потолок. Без «усилия». Без «мотивации». Просто тормоз отпустился.\n\nХотите найти свой код? Завтра отправлю третий урок — там будет конкретное предложение 👇",
+            },
+          ],
+        },
+        {
+          label: "Дни 6–7", sub: "Дожимы для тех, кто отстал",
+          nodes: [
+            {
+              type: "branch", condition: "Не прочитал Статью 2 к Дню 6", state: "{article2_read: false}", q:"Прочитал Статью 2?", noLabel:"Не прочитал к Дню 6", yesLabel:"Прочитал — идёт дальше",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим — не читал статью 2", when: "День 6",
+                  media: "Скрин отзыва: «После второго урока я впервые почувствовала, где в теле живёт мой страх. Это было как рентген»",
+                  text: "Второй урок — это не просто текст. Там есть практика, после которой вы физически почувствуете, что вас держит.\n\nПопробуйте. 15 минут. Если ничего не почувствуете — значит, у вашего «телохранителя» железная хватка. И это тоже диагноз 😉",
+                  buttons: ["👉 СМОТРЕТЬ УРОК 2"],
+                },
+              ],
+            },
+            {
+              type: "branch", condition: "Прочитал обе статьи, но молчит", state: "{engaged: false}", q:"Отвечает на сообщения?", noLabel:"Читает, но молчит", yesLabel:"Вовлечён — идёт дальше",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим — читает, но молчит", when: "День 7",
+                  text: "Я заметила, что вы прошли оба урока, но пока молчите. Это нормально. Анализировать — это то, что вы умеете лучше всего. Именно об этом был первый урок 🙂\n\nЯ не прошу вас «поверить». Я предлагаю проверить. Завтра отправлю конкретное предложение — и вы сами решите, стоит ли 12 минут вашего времени.",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+
+    /* ===================== ФАЗА 3 ===================== */
+    {
+      num: "03", color: "orange",
+      title: "Продажа",
+      range: "Дни 8–11",
+      blurb: "Продающая статья 3 + оффер, дожимы по 4 веткам, финальные дожимы перед дедлайном.",
+      days: [
+        {
+          label: "День 8", sub: "Статья 3 (продающая) + Оффер",
+          nodes: [
+            { type: "trigger", trigger: "Условие: {article1_read: true} (минимум первую прочитал)", send: "День 8, утро (10:00)" },
+            {
+              type: "message",
+              text: "Доброе утро! Вы уже знаете, что держит вас на месте и как это устроено. Сегодня — самое важное. Я расскажу:\n• Полную карту 6 модулей Академии iARPT\n• Программу «Ловушки подсознания» — 6 шагов, которые позволят вам проверить метод на себе\n• Что конкретно вы получите на каждом шаге\n• И почему это стоит в десятки раз меньше, чем вы думаете\n\nТретий урок: «Система iARPT: Архитектура вашего возвращения к себе»",
+              buttons: ["👉 СМОТРЕТЬ ВИДЕО И ЧИТАТЬ СТАТЬЮ 3"],
+            },
+            { type: "trigger", trigger: "Дочитал статью 3 = {article3_read: true}", send: "Через 30 минут" },
+            {
+              type: "message", offer: true,
+              text: "Вы дочитали до конца. Значит, что-то внутри откликнулось 🙏\n\nПрограмма «Ловушки подсознания» — это 6 шагов глубокой работы с вашей структурой. На базе Первого модуля Академии.\n\nСейчас действует специальная цена:\n🟢 Старт — 1 990 ₽ (вместо 4 990)\n🟣 Глубина — 2 990 ₽ (вместо 7 990) — самый популярный\n🟡 Трансформация — 4 990 ₽ (вместо 12 990) — с персональной сессией\n\nСпецпредложение действует 48 часов.",
+              buttons: ["👉 ВЫБРАТЬ ТАРИФ И ПОЛУЧИТЬ ДОСТУП"],
+            },
+            {
+              type: "note", title: "Техническое — страница оплаты",
+              lines: [
+                "Бот фиксирует:",
+                "{payment_page_visited: true} — перешёл на страницу оплаты",
+                "{order_created: true} — начал оформление заказа",
+                "{paid: true} — оплатил",
+              ],
+              vars: ["payment_page_visited", "order_created", "paid"],
+            },
+          ],
+        },
+        {
+          label: "День 9", sub: "Дожимы после оффера — 4 ветки",
+          nodes: [
+            {
+              type: "branch", tag: "Ветка А", condition: "Не открыл статью 3", state: "{article3_clicked: false}", q:"Открыл Статью 3?", noLabel:"Не открыл", yesLabel:"Открыл — к офферу",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим 3.1 — не открыл статью 3", when: "через 8 часов",
+                  media: "Скрин отзыва: «Я наконец перестала себя ненавидеть за прокрастинацию. Оказалось, мой саботаж — это не слабость, а защита»",
+                  text: "В третьей статье я раскрываю программу «Ловушки подсознания» — 6 практических шагов.\n\nСтоимость входа — от 1 990 ₽. Это меньше, чем один поход к психологу.",
+                  buttons: ["👉 СМОТРЕТЬ УРОК 3"],
+                },
+              ],
+            },
+            {
+              type: "branch", tag: "Ветка Б", condition: "Прочитал, но НЕ перешёл на оплату", state: "{article3_read: true} И {payment_page_visited: false}", q:"Перешёл на оплату?", noLabel:"Прочитал, не перешёл", yesLabel:"Перешёл — на стр. оплаты",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим 3.2 — прочитал, не перешёл на оплату", when: "День 9, вечер",
+                  text: "Я заметила, что вы прошли третий урок. Если внутри есть сомнение — это нормально. Ваш «телохранитель» сейчас говорит: «Подожди. Проанализируй. Не торопись». Это его работа.\n\nНо вот факт: анализ без действия — это ещё одна форма саботажа. Именно об этом был первый урок.\n\nВы можете начать с самого доступного тарифа — 1 990 ₽. Это цена двух чашек кофе. Если метод не откликнется — вы потеряете 1 990 ₽. Если откликнется — вы найдёте то, что искали годами.",
+                  buttons: ["👉 ПОЛУЧИТЬ ДОСТУП"],
+                },
+              ],
+            },
+            {
+              type: "branch", tag: "Ветка В", condition: "Был на странице оплаты, но НЕ купил", state: "{payment_page_visited: true} И {paid: false}", q:"Оплатил?", noLabel:"Был на стр., не купил", yesLabel:"Оплатил — онбординг",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим 3.3 — был на странице, не купил", when: "через 2 часа",
+                  media: "Скрин: отзыв человека, который долго сомневался и потом написал «жалею только что не начал раньше»",
+                  text: "Вы зашли на страницу — значит, интерес есть. Что остановило?\n\nЕсли есть вопросы — напишите, я отвечу лично.\n\nСпецпредложение от 1 990 ₽ активно ещё [XX] часов.",
+                  buttons: ["👉 ЗАВЕРШИТЬ ОФОРМЛЕНИЕ"],
+                },
+              ],
+            },
+            {
+              type: "branch", tag: "Ветка Г", condition: "Создал заказ, но НЕ оплатил", state: "{order_created: true} И {paid: false}", q:"Завершил оплату?", noLabel:"Заказ создан, не оплачен", yesLabel:"Оплатил — онбординг",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим 3.4 — заказ создан, не оплачен", when: "через 1 час",
+                  text: "Вижу, что вы начали оформление, но не завершили 🙏\n\nВозможно, что-то пошло не так технически? Если проблема с оплатой — напишите, мы поможем.\n\nВаш заказ сохранён. Осталось только завершить.",
+                  buttons: ["👉 ЗАВЕРШИТЬ ОПЛАТУ"],
+                },
+                {
+                  type: "nudge", title: "Дожим 3.5 — заказ не оплачен", when: "через 12 часов",
+                  text: "Ваш заказ всё ещё ждёт вас. Я понимаю — решение требует внутренней готовности.\n\nНо помните: именно сейчас действует минимальная цена. Завтра она изменится.\n\n1 990 ₽ — это не инвестиция в «ещё один курс». Это инвестиция в понимание того, почему все предыдущие курсы не работали.",
+                  buttons: ["👉 ЗАВЕРШИТЬ ОПЛАТУ"],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: "Дни 10–11", sub: "Финальные дожимы перед дедлайном",
+          nodes: [
+            {
+              type: "branch", condition: "Не купил. Дедлайн через 12 ч", state: "{paid: false}", q:"Купил до дедлайна?", noLabel:"Не купил", yesLabel:"Купил — онбординг",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим — дедлайн", when: "День 10, вечер",
+                  text: "Через 12 часов специальная цена на «Ловушки подсознания» закроется.\n\nЯ не буду давить. Это не в моём стиле и не в духе iARPT. Но я хочу, чтобы вы приняли решение осознанно, а не по инерции.\n\nСпросите себя: через 6 месяцев — я хочу быть в той же точке? Или я готов(а) сделать один шаг?\n\nОт 1 990 ₽. Последний день.",
+                  buttons: ["👉 ПОЛУЧИТЬ ДОСТУП"],
+                },
+                {
+                  type: "nudge", title: "Дожим — финальный", when: "День 11, утро",
+                  media: "Скрин: 2–3 коротких отзыва подряд — «лучшее вложение в себя», «наконец поняла корень», «алгоритм за 60 секунд реально работает»",
+                  text: "Сегодня последний день спецпредложения.\n\n15 000 человек уже внутри системы. Вопрос только один: вы — с нами?",
+                  buttons: ["👉 ПОЛУЧИТЬ ДОСТУП — последний день"],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+
+    /* ===================== ФАЗА 4 ===================== */
+    {
+      num: "04", color: "plum",
+      title: "Пост-дедлайн дожимы",
+      range: "Дни 12–21",
+      blurb: "Спецпредложение закончилось, цена остаётся доступной. Работаем через ценность и новые кейсы. Частота: 1 сообщение в 2–3 дня.",
+      days: [
+        {
+          label: "День 13", sub: "Кейс + напоминание",
+          nodes: [
+            {
+              type: "message",
+              media: "Видео-отзыв 60 сек или скрин",
+              text: "Елена, 45 лет. Предприниматель. Двое детей. С виду — «сильная женщина». Внутри — пустота. 2 года терапии. Всё поняла. Ничего не изменилось.\n\nЧерез метод iARPT мы нашли, что маленькая Лена не получила безусловной любви. И всю жизнь компенсировала это достижениями. Провели репарацию.\n\nСегодня: «Впервые в жизни я чувствую, что мне не нужно ничего доказывать, чтобы иметь право быть».\n\nПрограмма «Ловушки подсознания» — от 1 990 ₽. Ваш первый шаг.",
+              buttons: ["👉 ПОЛУЧИТЬ ДОСТУП"],
+            },
+          ],
+        },
+        {
+          label: "День 16", sub: "Контент-ценность",
+          nodes: [
+            {
+              type: "message",
+              text: "Кстати, хочу поделиться одной мыслью.\n\nМногие думают, что саботаж — это лень. Но лень — это симптом, а не причина.\n\nКогда 90% вашей энергии уходит на подавление тревоги, удержание маски и внутреннюю войну с «телохранителем» — на действия просто не остаётся топлива.\n\nЭто не вопрос дисциплины. Это вопрос структуры.\n\nПрограмма «Ловушки подсознания» начинается именно с этого — с диагностики вашего «Сценария безопасности». 6 шагов. От 1 990 ₽.",
+              buttons: ["👉 УЗНАТЬ ПОДРОБНЕЕ"],
+            },
+          ],
+        },
+        {
+          label: "День 19", sub: "Срочность + новый кейс",
+          nodes: [
+            {
+              type: "message",
+              media: "Скрин кейса — релевантный {segment}",
+              text: "Каждую неделю я получаю десятки таких сообщений. Люди пишут: «Почему я не сделал(а) это раньше?»\n\nНе потому что «волшебная таблетка». А потому что впервые в жизни они увидели корень — а не симптомы. И корень оказался конкретным, понятным и — ремонтируемым.\n\nЕсли вы всё ещё думаете — я понимаю. Но время работает против нерешённых проблем.",
+              buttons: ["👉 ПОЛУЧИТЬ ДОСТУП — «Ловушки подсознания»"],
+            },
+          ],
+        },
+      ],
+    },
+
+    /* ===================== ФАЗА 5 ===================== */
+    {
+      num: "05", color: "green",
+      title: "Альтернативный путь — сессия с ОП",
+      range: "Дни 22–30",
+      blurb: "Человек прошёл всю воронку, но не купил. Переключаемся на бесплатную стратегическую сессию с отделом продаж. Частота: 1 сообщение в 2–3 дня, всего 3–4 касания.",
+      days: [
+        {
+          label: "День 22", sub: "Переключение на сессию",
+          nodes: [
+            {
+              type: "message",
+              text: "Я заметила, что вы читали мои материалы, но пока не приняли решение. И это нормально. Возможно, вам нужен не курс, а конкретный разговор о вашей ситуации.\n\nЯ подготовила для вас возможность пройти бесплатную стратегическую сессию с консультантом нашей Академии. Это 30–40 минут, в которые мы:\n• Проведём экспресс-диагностику вашего «Сценарного кода»\n• Определим, какой дефицит блокирует ваш рост прямо сейчас\n• Составим индивидуальный план — что конкретно делать в вашей ситуации\n\nБез обязательств. Без давления. Просто честный разговор о вас. Хотите записаться?",
+              buttons: ["ДА, ХОЧУ СЕССИЮ", "НЕТ, ПОКА НЕ ГОТОВ(А)"],
+            },
+            {
+              type: "branch", condition: "Нажал «Да»", state: "{session_interested: true}", happy: true, q:"Хочет сессию с ОП?", yesLabel:"Да — передаём лид в ОП",
+              nodes: [
+                {
+                  type: "action", title: "Действие — передача лида",
+                  lines: [
+                    "Отправить анкету / ссылку на запись.",
+                    "Передать лид в отдел продаж с данными: {segment}, {articles_read}, {engaged}.",
+                  ],
+                  text: "Отлично! Заполните короткую анкету (2 минуты), и мы подберём для вас удобное время.\n👉 ЗАПОЛНИТЬ АНКЕТУ",
+                  vars: ["session_interested", "session_booked"],
+                },
+              ],
+            },
+            {
+              type: "branch", condition: "Нажал «Нет» или молчит 48 ч", state: "{session_interested: false}", q:"Хочет сессию с ОП?", noLabel:"Нет / молчит 48 ч", yesLabel:"Да — запись на сессию",
+              nodes: [
+                {
+                  type: "nudge", title: "Дожим", when: "День 25",
+                  media: "Скрин: отзыв человека, который прошёл сессию и получил конкретный план",
+                  text: "Это Михаил. Он тоже сомневался. Записался на сессию «просто попробовать». Через 35 минут у него был чёткий план: какой дефицит блокирует его доход и что конкретно с этим делать.\n\nЧерез 2 месяца написал: «Это были лучшие 35 минут за последние 5 лет».\n\nСессия бесплатная. 30–40 минут. Конкретный план для вашей ситуации.",
+                  buttons: ["ЗАПИСАТЬСЯ НА СЕССИЮ"],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: "День 28", sub: "Финальное касание",
+          nodes: [
+            {
+              type: "message", finale: true,
+              text: "Это моё последнее сообщение в этой серии. Я не буду писать вам каждый день и не буду давить. Это не в духе iARPT — мы работаем с готовностью, а не с манипуляцией.\n\nНо я хочу, чтобы вы знали: дверь открыта. Если когда-нибудь вы почувствуете, что готовы — вот два пути:\n\n📖 Программа «Ловушки подсознания» — самостоятельная работа, от 1 990 ₽ → ПОЛУЧИТЬ ДОСТУП\n📞 Бесплатная стратегическая сессия — личный разговор о вашей ситуации → ЗАПИСАТЬСЯ\n\nЯ верю, что наша встреча — не случайность. До встречи, когда вы будете готовы.\n\nС заботой, Анна Чернигова 💜",
+            },
+          ],
+        },
+      ],
+    },
+  ],
+
+  /* Отдельная ветка после оплаты — показываем как самостоятельный блок */
+  onboarding: {
+    title: "После оплаты: онбординг",
+    trigger: "{paid: true}", send: "Мгновенно",
+    text: "🎉 Поздравляю! Вы сделали первый шаг к себе настоящему(ей). Ваш доступ к программе «Ловушки подсознания» активирован.\n👉 ПЕРЕЙТИ К ПЕРВОМУ УРОКУ\n\nВажно:\n• Проходите уроки строго по порядку\n• Не торопитесь — дайте себе время осознать\n• Записывайте инсайты в тетрадь\n\nВводный урок займёт 5 минут и задаст правильный настрой на всю программу. До встречи на первом шаге! 🙏",
+  },
+};
+
+</script>
+<script>
+(function(){
+  const F = window.FUNNEL;
+  const esc = s => (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const nl  = s => esc(s).replace(/\n/g,'<br>');
+
+  /* phase palettes */
+  const PAL = {
+    indigo:['#4257EA','#2C3BBE'], sky:['#3C93B8','#236A8B'],
+    orange:['#FF7A45','#E0521E'], plum:['#7E45B8','#4A1D7D'], green:['#27A648','#0F6E26']
+  };
+  const pal = c => PAL[c]||['#4257EA','#2C3BBE'];
+
+  /* layout constants */
+  const LEFT_X=90, LEFT_W=320, LEFT_R=LEFT_X+LEFT_W;
+  const MAIN_X=560, MAIN_W=470, MAIN_R=MAIN_X+MAIN_W, MAIN_CX=MAIN_X+MAIN_W/2;
+  const RIGHT_X=1180, RIGHT_W=440;
+  const TOP=130;
+  const GAP={banner:46, day:24, node:50, cond:30, intro:60, gateway:66};
+  const GAP_BR=26, GAP_NOTE=22, GAP_CARD=22;
+
+  const canvas = document.getElementById('canvas');
+  const svg = document.getElementById('connectors');
+  const IC_IMG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="M21 15l-5-5L4.5 20.5"/></svg>';
+  const IC_CLK='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>';
+  const IC_CHK='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12.5l4 4L19 7"/></svg>';
+
+  /* ---------- element builders ---------- */
+  function elx(html){const d=document.createElement('div'); d.className='node'; d.innerHTML=html; return d;}
+
+  function mediaHTML(m){
+    if(!m) return '';
+    return `<div class="media"><span class="mic">${IC_IMG}</span><div class="mtx"><span class="mt">Медиа · скрин</span><span class="mc">${esc(m)}</span></div></div>`;
+  }
+  function btnsHTML(btns){
+    if(!btns||!btns.length) return '';
+    return `<div class="btns">${btns.map(b=>`<div class="btn">${esc(b.replace(/^👉\s*/,''))}</div>`).join('')}</div>`;
+  }
+  function varsHTML(v){ return (!v||!v.length)?'':`<div class="vars">${v.map(x=>`<span class="vchip">{${esc(x)}}</span>`).join('')}</div>`; }
+
+  function buildMessage(n){
+    const isOffer=n.offer, isFin=n.finale;
+    const cls='card msg'+(isOffer?' offer':'')+(isFin?' finale':'');
+    const sub = isOffer?'Оффер · спецпредложение 48 ч':(isFin?'Финальное сообщение':'Сообщение бота');
+    const e=elx(`<div class="${cls}">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>${sub}</span></div></div>
+      ${mediaHTML(n.media)}
+      <div class="body">${nl(n.text)}</div>
+      ${btnsHTML(n.buttons)}
+    </div>`);
+    e.style.width=MAIN_W+'px';
+    return e;
+  }
+  function buildTrigger(n){
+    const e=elx(`<div class="trigger"><span class="ic">${IC_CLK}</span><span class="ts"><b>Триггер</b> &nbsp;${esc(n.trigger)} · ${esc(n.send)}</span></div>`);
+    return e;
+  }
+  function buildNote(n){
+    const e=elx(`<div class="note">
+      <div class="nt">Заметка спецу${n.title?' · '+esc(n.title):''}</div>
+      <ul>${n.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>
+      ${varsHTML(n.vars)}
+    </div>`);
+    e.style.width=LEFT_W+'px';
+    return e;
+  }
+  function buildNudge(n){
+    const nt=(n.title||'').replace(/^Дожим\s*[—-]?\s*/,'').trim();
+    const e=elx(`<div class="card nudge">
+      <div class="head"><div class="avatar">А</div><div class="who"><b>Анна Чернигова</b><span>Дожим${nt?' · '+esc(nt):''}</span></div>${n.when?`<span class="whenchip">${esc(n.when)}</span>`:''}</div>
+      ${mediaHTML(n.media)}
+      <div class="body">${nl(n.text)}</div>
+      ${btnsHTML(n.buttons)}
+    </div>`);
+    e.style.width=RIGHT_W+'px';
+    return e;
+  }
+  function buildAction(n){
+    const e=elx(`<div class="card action">
+      <div class="head"><span class="sysic">${IC_CHK}</span><div class="who"><b>Действие системы</b><span>${n.title?esc(n.title):'Результат'}</span></div></div>
+      ${n.lines?`<div class="body" style="white-space:normal"><ul>${n.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`:''}
+      ${n.text?`<div class="resp">${nl(n.text)}</div>`:''}
+      ${n.vars?`<div class="vwrap">${varsHTML(n.vars)}</div>`:''}
+    </div>`);
+    e.style.width=RIGHT_W+'px';
+    return e;
+  }
+  function buildGateway(n){
+    const e=elx(`<div class="gateway">
+      <div class="gw-eye"><span class="dia"></span>Точка решения${n.tag?' · '+esc(n.tag):''}</div>
+      <div class="gw-q">${esc(n.q||n.condition)}</div>
+      ${n.when?`<div class="gw-when">⏱ ${esc(n.when)}</div>`:''}
+      ${n.state?`<div class="gw-state">${esc(n.state)}</div>`:''}
+    </div>`);
+    e.style.width='auto';
+    e.style.minWidth='320px';
+    return e;
+  }
+  function buildBranchCard(n,color){ return n.type==='action'?buildAction(n,color):buildNudge(n,color); }
+
+  function buildBanner(p,i){
+    const [a,b]=pal(p.color);
+    const e=elx(`<div class="banner" style="background:linear-gradient(135deg,${a},${b})">
+      <div class="pnum">${esc(p.num)}</div>
+      <div class="prange">Фаза ${esc(p.num)} · ${esc(p.range)}</div>
+      <div class="ptitle">${esc(p.title)}</div>
+      <div class="pblurb">${esc(p.blurb)}</div>
+    </div>`);
+    e.style.width=MAIN_W+'px';
+    e.dataset.phase=i;
+    return e;
+  }
+  function buildDay(d){
+    const e=elx(`<div class="daypill"><span class="dn">${esc(d.label)}</span><span class="ds">${esc(d.sub)}</span></div>`);
+    return e; // width auto
+  }
+  function buildIntro(){
+    const e=elx(`<div class="intro">
+      <div class="eye">Полная карта сообщений, таймингов, развилок и дожимов</div>
+      <h1>Воронка продаж<br>в чат-боте</h1>
+      <p>${esc(F.meta.goal)}</p>
+      <div class="prod">Продукт: <b>«Ловушки подсознания»</b><br>${esc(F.meta.product)}</div>
+      <div class="spk" style="top:24px;right:30px;font-size:30px">✦</div>
+      <div class="spk" style="bottom:30px;right:90px;font-size:18px">✦</div>
+    </div>`);
+    e.style.width=MAIN_W+'px';
+    return e;
+  }
+
+  /* ---------- walk data into spine items ---------- */
+  const items=[]; // {el, kind, lane:'main', node, branches:[], notes:[], center}
+  function pushMain(el,kind,extra){const it=Object.assign({el,kind,branches:[],notes:[]},extra||{});items.push(it);canvas.appendChild(el);return it;}
+
+  function walk(nodeList,p){
+    let lastMain=null;
+    for(const n of nodeList){
+      if(n.type==='branch' && n.happy){
+        // gateway on spine; YES path continues inline down the spine
+        const gw=buildGateway(n); const git=pushMain(gw,'gateway',{branch:n,center:true,yesInline:true});
+        const inner=walk(n.nodes,p); if(inner) lastMain=inner; else lastMain=git;
+      } else if(n.type==='branch'){
+        // gateway on spine; NO path forks right to nudge(s); YES continues down spine
+        const gw=buildGateway(n); const git=pushMain(gw,'gateway',{branch:n,center:true,noFork:true});
+        const cards=n.nodes.map(cn=>{const el=buildBranchCard(cn,p.color); canvas.appendChild(el); return el;});
+        git.branches.push({branch:n,cards});
+        lastMain=git;
+      } else if(n.type==='note'){
+        const el=buildNote(n); canvas.appendChild(el);
+        if(lastMain) lastMain.notes.push({el});
+        else pushMain(el,'node',{node:n});
+      } else {
+        let el, center=false;
+        if(n.type==='message') el=buildMessage(n);
+        else if(n.type==='trigger'){ el=buildTrigger(n); center=true; }
+        else el=buildAction(n);
+        lastMain=pushMain(el,'node',{node:n,center});
+      }
+    }
+    return lastMain;
+  }
+
+  // intro
+  pushMain(buildIntro(),'intro');
+  // phases
+  const phaseBanners=[];
+  F.phases.forEach((p,i)=>{
+    const b=buildBanner(p,i); const it=pushMain(b,'banner',{phase:i}); phaseBanners.push(it);
+    p.days.forEach(d=>{ pushMain(buildDay(d),'day',{center:true}); walk(d.nodes,p); });
+  });
+  // onboarding (success exit)
+  const ob=F.onboarding;
+  const obEl=elx(`<div class="card action">
+    <div class="accent" style="background:var(--c-action)"></div>
+    <div class="head"><span class="tagchip">🎉 После оплаты · онбординг</span></div>
+    <div class="body" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--c-action);padding-bottom:2px">Триггер: ${esc(ob.trigger)} · ${esc(ob.send)}</div>
+    <div class="resp">${nl(ob.text)}</div>
+  </div>`);
+  obEl.style.width=MAIN_W+'px'; canvas.appendChild(obEl);
+  const obItem=pushMain(obEl,'node');
+
+  /* ---------- layout (deferred until fonts ready) ---------- */
+  let CW=0, CH=0, laidOut=false;
+  const NS='http://www.w3.org/2000/svg';
+
+  // assign stable ids (DOM order is deterministic across reloads) for persistence
+  function ensureIds(){
+    canvas.querySelectorAll('.node').forEach((el,i)=>{ if(!el.dataset.nid) el.dataset.nid='n'+i; });
+  }
+
+  // ----- automatic placement (initial / fallback positions) -----
+  function autoPlace(){
+    let y=TOP, rightY=TOP, leftY=TOP, maxRight=MAIN_R;
+    function place(el,x,top){ if(el.dataset.moved==='1') return; el.style.left=x+'px';el.style.top=top+'px';}
+    items.forEach((it)=>{
+      const el=it.el; const h0=el.offsetHeight, w0=el.offsetWidth;
+      let x=MAIN_X;
+      if(it.center) x=MAIN_CX-w0/2;
+      place(el,x,y); it.y=y; it.h=h0; it.w=w0; it.cx=MAIN_CX;
+      it.notes.forEach(note=>{
+        const nh=note.el.offsetHeight; const ny=Math.max(y,leftY);
+        const nw=note.el.offsetWidth;
+        place(note.el, LEFT_R-nw, ny); note.y=ny; note.h=nh;
+        leftY=ny+nh+GAP_NOTE;
+      });
+      it.branches.forEach(br=>{
+        let cy=Math.max(y,rightY);
+        br.cards.forEach(card=>{
+          const ch=card.offsetHeight; place(card,RIGHT_X,cy);
+          card._y=cy; card._h=ch; cy+=ch+GAP_CARD;
+          maxRight=Math.max(maxRight,RIGHT_X+card.offsetWidth);
+        });
+        br.firstY=br.cards[0]._y; br.lastY=cy-GAP_CARD; rightY=cy+GAP_BR;
+      });
+      y += h0 + (GAP[it.kind]||GAP.node);
+    });
+  }
+
+  // ----- canvas sizing from live element extents -----
+  function resizeCanvas(){
+    let mr=MAIN_R, mb=TOP;
+    canvas.querySelectorAll('.node').forEach(el=>{
+      mr=Math.max(mr, el.offsetLeft+el.offsetWidth);
+      mb=Math.max(mb, el.offsetTop+el.offsetHeight);
+    });
+    CW=mr+220; CH=mb+160;
+    canvas.style.width=CW+'px'; canvas.style.height=CH+'px';
+    svg.setAttribute('width',CW); svg.setAttribute('height',CH);
+    svg.setAttribute('viewBox',`0 0 ${CW} ${CH}`);
+  }
+
+  // ----- connectors drawn from live geometry (so they follow dragged cards) -----
+  function box(el){ return {x:el.offsetLeft, y:el.offsetTop, w:el.offsetWidth, h:el.offsetHeight}; }
+  function path(d,cls,withArrow){
+    const p=document.createElementNS(NS,'path');
+    p.setAttribute('d',d); p.setAttribute('fill','none');
+    let stroke='var(--conn)', marker='url(#arrow)', w='2';
+    if(cls==='g'){ stroke='#2A9F45'; marker='url(#arrowG)'; w='2.5'; }
+    else if(cls==='n'){ stroke='#E0521E'; marker='url(#arrowN)'; w='2.5'; }
+    else if(cls==='note'){ stroke='rgba(106,51,160,.5)'; p.setAttribute('stroke-dasharray','5 5'); p.classList.add('conn-note'); }
+    p.setAttribute('stroke',stroke); p.setAttribute('stroke-width',w);
+    p.setAttribute('stroke-linecap','round'); p.setAttribute('stroke-linejoin','round');
+    if(withArrow) p.setAttribute('marker-end',marker);
+    svg.appendChild(p);
+  }
+  function edgeLabel(x,y,kind,sub,anchor){
+    const lab=document.createElement('div');
+    lab.className='edgelabel '+(kind==='yes'?'yes':'no');
+    lab.innerHTML=`<span class="yn">${kind==='yes'?'ДА':'НЕТ'}</span>${sub?`<span class="el-sub">${esc(sub)}</span>`:''}`;
+    canvas.appendChild(lab);
+    const w=lab.offsetWidth, h=lab.offsetHeight;
+    if(anchor==='center'){ lab.style.left=(x-w/2)+'px'; lab.style.top=(y-h/2)+'px'; }
+    else { lab.style.left=x+'px'; lab.style.top=(y-h/2)+'px'; }
+    return lab;
+  }
+  // vertical-dominant elbow: from bottom of A to top of B
+  function vPath(x1,y1,x2,y2){
+    if(Math.abs(x1-x2)<2) return `M${x1},${y1} V${y2}`;
+    const my=(y1+y2)/2;
+    const r=Math.max(0,Math.min(14, Math.abs(my-y1), Math.abs(y2-my), Math.abs(x2-x1)/2));
+    const dx=x2>x1?1:-1, dy=y2>y1?1:-1;
+    return `M${x1},${y1} V${my-r*dy} Q${x1},${my} ${x1+r*dx},${my} H${x2-r*dx} Q${x2},${my} ${x2},${my+r*dy} V${y2}`;
+  }
+  // horizontal-dominant elbow: from a side of A to a side of B
+  function hPath(x1,y1,x2,y2){
+    if(Math.abs(y1-y2)<2) return `M${x1},${y1} H${x2}`;
+    const mx=(x1+x2)/2;
+    const r=Math.max(0,Math.min(14, Math.abs(mx-x1), Math.abs(x2-mx), Math.abs(y2-y1)/2));
+    const dx=x2>x1?1:-1, dy=y2>y1?1:-1;
+    return `M${x1},${y1} H${mx-r*dx} Q${mx},${y1} ${mx},${y1+r*dy} V${y2-r*dy} Q${mx},${y2} ${mx+r*dx},${y2} H${x2}`;
+  }
+
+  function drawConnectors(){
+    [...svg.querySelectorAll('path')].forEach(p=>p.remove());
+    [...canvas.querySelectorAll('.edgelabel')].forEach(p=>p.remove());
+    // main spine (consecutive items); gateway downward edge = YES path
+    for(let i=0;i<items.length-1;i++){
+      const a=box(items[i].el), b=box(items[i+1].el);
+      const x1=a.x+a.w/2, y1=a.y+a.h, x2=b.x+b.w/2, y2=b.y;
+      if(items[i].branch){
+        path(vPath(x1,y1,x2,y2),'g', true);
+        edgeLabel(x1, y1+22, 'yes', items[i].branch.yesLabel, 'center');
+      } else {
+        path(vPath(x1,y1,x2,y2),'', true);
+      }
+    }
+    // notes (left lane) + NO forks (branch cards)
+    items.forEach(it=>{
+      const ib=box(it.el);
+      it.notes.forEach(note=>{
+        const nb=box(note.el);
+        const x1=ib.x, y1=ib.y+Math.min(ib.h/2,34);
+        const x2=nb.x+nb.w, y2=nb.y+Math.min(nb.h/2,28);
+        path(hPath(x1,y1,x2,y2),'note', true);
+      });
+      it.branches.forEach(br=>{
+        const x1=ib.x+ib.w, y1=ib.y+ib.h/2;
+        const first=box(br.cards[0]);
+        const x2=first.x, y2=first.y+Math.min(first.h/2,30);
+        path(hPath(x1,y1,x2,y2),'n', true);
+        edgeLabel(x1+16, y1, 'no', (br.branch&&br.branch.noLabel)||'Нет действия', 'left');
+        for(let i=0;i<br.cards.length-1;i++){
+          const c=box(br.cards[i]), n2=box(br.cards[i+1]);
+          path(vPath(c.x+c.w/2, c.y+c.h, n2.x+n2.w/2, n2.y),'n', true);
+        }
+      });
+    });
+  }
+
+  // applies any saved manual positions onto elements (by stable nid)
+  let manualPos={};
+  function applyManual(){
+    ensureIds();
+    canvas.querySelectorAll('.node').forEach(el=>{
+      const p=manualPos[el.dataset.nid];
+      if(p){ el.style.left=p.x+'px'; el.style.top=p.y+'px'; el.dataset.moved='1'; }
+    });
+  }
+
+  function runLayout(){
+    ensureIds();
+    autoPlace();
+    applyManual();
+    resizeCanvas();
+    drawConnectors();
+    laidOut=true;
+  }
+
+  /* ---------- phase nav ---------- */
+  const navEl=document.getElementById('pnlist');
+  F.phases.forEach((p,i)=>{
+    const [a]=pal(p.color);
+    const b=document.createElement('button'); b.className='pnchip'; b.style.background=a;
+    b.innerHTML=`<span class="pn-n">${esc(p.num)}</span> ${esc(p.title)}`;
+    b.addEventListener('click',()=>focusItem(phaseBanners[i],0.62));
+    navEl.appendChild(b);
+  });
+  document.getElementById('pnToggle').addEventListener('click',()=>document.getElementById('phasenav').classList.toggle('collapsed'));
+
+  /* ---------- legend ---------- */
+  const lb=document.getElementById('legendBody');
+  const nodeTypes=[
+    ['🤖 Сообщение бота','color:var(--indigo);background:#EAEDFF','основной текст пользователю'],
+    ['⏰ Триггер','color:var(--c-trigger);background:#E7F2F7','когда / по какому событию слать'],
+    ['◆ Развилка (решение)','color:var(--c-branch);background:#FBF1DC','узел с двумя исходами ДА/НЕТ'],
+    ['🔥 Дожим','color:var(--c-nudge);background:#FFE6D9','догоняющее сообщение'],
+    ['✅ Действие','color:var(--c-action);background:#EAF7EE','что делает система'],
+    ['📋 Заметка спецу','color:var(--c-note);background:#F4EDFB','тех-инструкция + переменные'],
+  ];
+  lb.innerHTML = `<h4>Типы узлов</h4>`+
+    nodeTypes.map(t=>`<div class="li"><span class="ck" style="${t[1]}">${t[0]}</span><span>${t[2]}</span></div>`).join('')+
+    `<h4>Переменные бота</h4>`+
+    F.variables.map(v=>`<div class="lvar"><span class="lv-k">{${esc(v[0])}}</span><span class="lv-d">${esc(v[1])}</span></div>`).join('')+
+    `<h4>Тайминги дожимов</h4>`+
+    F.timings.map(t=>`<div class="lrow"><span class="lr-k">${esc(t[0])}</span><span class="lr-v">${esc(t[1])}</span></div>`).join('')+
+    `<h4>Частота и правила</h4><ul class="lrules">${F.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`;
+
+  const legend=document.getElementById('legend');
+  document.getElementById('legendBtn').addEventListener('click',()=>legend.classList.toggle('open'));
+  document.getElementById('legendX').addEventListener('click',()=>legend.classList.remove('open'));
+
+  /* ---------- pan / zoom ---------- */
+  const vp=document.getElementById('viewport');
+  let scale=1, tx=0, ty=0;
+  const MIN=0.18, MAX=1.8;
+  const KEY='iarpt-canvas-view-v4';
+  function apply(){
+    canvas.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`;
+    document.getElementById('zVal').textContent=Math.round(scale*100)+'%';
+    try{localStorage.setItem(KEY,JSON.stringify({scale,tx,ty}));}catch(e){}
+  }
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+  function zoomAt(cx,cy,ns){ ns=clamp(ns,MIN,MAX); tx=cx-(cx-tx)*(ns/scale); ty=cy-(cy-ty)*(ns/scale); scale=ns; apply(); }
+
+  function fit(){
+    // readable width-fit, top-aligned (scroll vertically to explore)
+    const vw=vp.clientWidth;
+    const s=clamp((vw-80)/CW, MIN, 0.9);
+    scale=s; tx=(vw-CW*s)/2; ty=70; apply();
+  }
+  function fitAll(){
+    const pad=80, vw=vp.clientWidth, vh=vp.clientHeight;
+    const s=clamp(Math.min((vw-pad*2)/CW,(vh-pad*2)/CH),MIN,MAX);
+    scale=s; tx=(vw-CW*s)/2; ty=(vh-CH*s)/2; apply();
+  }
+  function focusItem(it,target){
+    if(!it) return;
+    const ns=clamp(target||0.7,MIN,MAX);
+    const vw=vp.clientWidth, vh=vp.clientHeight;
+    const cxp=MAIN_CX, cyp=it.y+it.h/2;
+    scale=ns; tx=vw/2-cxp*ns; ty=Math.min(vh*0.32 - it.y*ns, 90); apply();
+  }
+
+  function restoreOrFit(){
+    try{const s=JSON.parse(localStorage.getItem(KEY)); if(s&&s.scale){scale=clamp(s.scale,MIN,MAX);tx=s.tx;ty=s.ty;apply();return;}}catch(e){}
+    fit();
+  }
+  let started=false;
+  function start(){ if(started)return; started=true; runLayout(); restoreOrFit(); }
+  // re-run layout after fonts settle so card heights reflect final (Fraunces) metrics
+  function relayout(){ if(!laidOut)return; const keep={scale,tx,ty}; runLayout(); scale=keep.scale; tx=keep.tx; ty=keep.ty; apply(); }
+  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(()=>{ start(); setTimeout(relayout,300); }); setTimeout(start,1600); setTimeout(relayout,2200); }
+  else { window.addEventListener('load',start); setTimeout(start,400); setTimeout(relayout,1400); }
+
+  // drag pan
+  let dragging=false,sx0=0,sy0=0,tx0=0,ty0=0,moved=false;
+  vp.addEventListener('mousedown',e=>{
+    if(e.target.closest('.toolbar,.phasenav,.legend')) return;
+    dragging=true;moved=false;sx0=e.clientX;sy0=e.clientY;tx0=tx;ty0=ty;vp.classList.add('grabbing');
+  });
+  window.addEventListener('mousemove',e=>{
+    if(!dragging)return; tx=tx0+(e.clientX-sx0); ty=ty0+(e.clientY-sy0);
+    if(Math.abs(e.clientX-sx0)+Math.abs(e.clientY-sy0)>3)moved=true; apply();
+  });
+  window.addEventListener('mouseup',()=>{dragging=false;vp.classList.remove('grabbing');});
+
+  // wheel zoom / pan
+  vp.addEventListener('wheel',e=>{
+    if(e.target.closest('.legend')) return;
+    e.preventDefault();
+    const r=vp.getBoundingClientRect();
+    if(e.ctrlKey||e.metaKey){
+      zoomAt(e.clientX-r.left,e.clientY-r.top, scale*(1-e.deltaY*0.01));
+    } else {
+      // trackpad: scroll pans; mouse wheel zooms
+      if(Math.abs(e.deltaX)>0 || e.shiftKey){ tx-=e.deltaX||e.deltaY; ty-= e.shiftKey?0:e.deltaY; apply(); }
+      else { zoomAt(e.clientX-r.left,e.clientY-r.top, scale*(1-e.deltaY*0.0016)); }
+    }
+  },{passive:false});
+
+  // touch (pinch + pan)
+  let pTouch=null;
+  vp.addEventListener('touchstart',e=>{
+    if(e.target.closest('.toolbar,.phasenav,.legend'))return;
+    if(e.touches.length===1){pTouch={x:e.touches[0].clientX,y:e.touches[0].clientY,tx,ty};}
+    else if(e.touches.length===2){const[a,b]=e.touches;pTouch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),s:scale,mx:(a.clientX+b.clientX)/2,my:(a.clientY+b.clientY)/2,tx,ty};}
+  },{passive:false});
+  vp.addEventListener('touchmove',e=>{
+    if(!pTouch)return; e.preventDefault();
+    if(e.touches.length===1&&pTouch.x!=null){tx=pTouch.tx+(e.touches[0].clientX-pTouch.x);ty=pTouch.ty+(e.touches[0].clientY-pTouch.y);apply();}
+    else if(e.touches.length===2&&pTouch.d){const[a,b]=e.touches;const nd=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);const r=vp.getBoundingClientRect();zoomAt(pTouch.mx-r.left,pTouch.my-r.top,pTouch.s*(nd/pTouch.d));}
+  },{passive:false});
+  vp.addEventListener('touchend',()=>{pTouch=null;});
+
+  document.getElementById('zIn').addEventListener('click',()=>zoomAt(vp.clientWidth/2,vp.clientHeight/2,scale*1.25));
+  document.getElementById('zOut').addEventListener('click',()=>zoomAt(vp.clientWidth/2,vp.clientHeight/2,scale*0.8));
+  document.getElementById('fit').addEventListener('click',fit);
+  document.getElementById('fitAll').addEventListener('click',fitAll);
+
+  const techBtn=document.getElementById('techBtn');
+  techBtn.addEventListener('click',()=>{document.body.classList.toggle('hide-tech');techBtn.classList.toggle('on',!document.body.classList.contains('hide-tech'));});
+
+  // hide hint after a bit
+  setTimeout(()=>{const h=document.getElementById('hint');if(h)h.style.opacity='0';},5000);
+
+  /* ============================================================
+     РЕДАКТОР: правка текста + перетаскивание карточек + сохранение
+     ============================================================ */
+  const POS_KEY='iarpt-funnel-pos-v1';
+  const TXT_KEY='iarpt-funnel-txt-v1';
+  let textOverrides={};
+  try{ manualPos = JSON.parse(localStorage.getItem(POS_KEY))||{}; }catch(e){ manualPos={}; }
+  try{ textOverrides = JSON.parse(localStorage.getItem(TXT_KEY))||{}; }catch(e){ textOverrides={}; }
+  function savePos(){ try{ localStorage.setItem(POS_KEY, JSON.stringify(manualPos)); }catch(e){} }
+  function saveTxt(){ try{ localStorage.setItem(TXT_KEY, JSON.stringify(textOverrides)); }catch(e){} }
+
+  // editable text leaves
+  const TXT_SEL='.body,.resp,.btn,.ts,.mc,.nt,.gw-q,.gw-when,.gw-state,.whenchip,.who b,.who span,.note li,.action li,.vchip,.ptitle,.pblurb,.prange,.dn,.ds,.eye,.intro h1,.intro p,.prod';
+  function ensureTextIds(){ canvas.querySelectorAll(TXT_SEL).forEach((el,i)=>{ if(!el.dataset.tid) el.dataset.tid='t'+i; }); }
+  function applyText(){ ensureTextIds(); canvas.querySelectorAll(TXT_SEL).forEach(el=>{ const v=textOverrides[el.dataset.tid]; if(v!=null) el.innerHTML=v; }); }
+  // apply saved text BEFORE first layout so card sizes are correct
+  applyText();
+
+  let editing=false, drag=null;
+  function setEditable(on){
+    ensureTextIds();
+    canvas.querySelectorAll(TXT_SEL).forEach(el=>{ el.contentEditable = on?'true':'false'; });
+  }
+  let rdT=null; function scheduleRedraw(){ clearTimeout(rdT); rdT=setTimeout(()=>{ resizeCanvas(); drawConnectors(); },120); }
+
+  // text edits → persist
+  canvas.addEventListener('input', e=>{
+    if(!editing) return;
+    const el=e.target.closest('[data-tid]'); if(!el) return;
+    textOverrides[el.dataset.tid]=el.innerHTML; saveTxt(); scheduleRedraw();
+  });
+  // keep Enter as a line break, not a new block, inside editable text
+  canvas.addEventListener('keydown', e=>{
+    if(editing && e.key==='Enter' && e.target.closest('[contenteditable="true"]')){
+      // allow native behaviour (Shift+Enter / Enter both fine for our spans)
+    }
+  });
+
+  // drag to move cards
+  canvas.addEventListener('mousedown', e=>{
+    if(!editing) return;
+    if(e.target.closest('[contenteditable="true"]')){ e.stopPropagation(); return; } // place caret, block pan
+    const node=e.target.closest('.node'); if(!node) return; // empty canvas → allow pan
+    e.preventDefault(); e.stopPropagation();
+    drag={el:node, sx:e.clientX, sy:e.clientY, x0:node.offsetLeft, y0:node.offsetTop};
+    node.classList.add('dragging');
+  });
+  window.addEventListener('mousemove', e=>{
+    if(!drag) return;
+    const dx=(e.clientX-drag.sx)/scale, dy=(e.clientY-drag.sy)/scale;
+    drag.el.style.left=(drag.x0+dx)+'px'; drag.el.style.top=(drag.y0+dy)+'px';
+    drawConnectors();
+  });
+  window.addEventListener('mouseup', ()=>{
+    if(!drag) return;
+    drag.el.dataset.moved='1';
+    manualPos[drag.el.dataset.nid]={x:Math.round(drag.el.offsetLeft), y:Math.round(drag.el.offsetTop)};
+    savePos(); drag.el.classList.remove('dragging'); drag=null;
+    resizeCanvas(); drawConnectors();
+  });
+
+  // toolbar wiring
+  const editBtn=document.getElementById('editBtn');
+  const editTools=document.getElementById('editTools');
+  const editHint=document.getElementById('editHint');
+  function setEditing(on){
+    editing=on;
+    document.body.classList.toggle('editing',on);
+    editBtn.classList.toggle('on',on);
+    editBtn.textContent = on?'✓ Готово':'✏️ Редактировать';
+    editTools.style.display = on?'':'none';
+    editHint.style.display = on?'':'none';
+    setEditable(on);
+  }
+  editBtn.addEventListener('click',()=>setEditing(!editing));
+
+  document.getElementById('exportBtn').addEventListener('click',()=>{
+    const data={version:1, text:textOverrides, pos:manualPos};
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download='iarpt-funnel-edits.json'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  });
+  const importFile=document.getElementById('importFile');
+  document.getElementById('importBtn').addEventListener('click',()=>importFile.click());
+  importFile.addEventListener('change',e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const rd=new FileReader();
+    rd.onload=()=>{ try{
+      const d=JSON.parse(rd.result);
+      textOverrides=d.text||{}; manualPos=d.pos||{};
+      saveTxt(); savePos(); location.reload();
+    }catch(err){ alert('Не удалось прочитать файл правок: '+err.message); } };
+    rd.readAsText(f); importFile.value='';
+  });
+  document.getElementById('resetBtn').addEventListener('click',()=>{
+    if(!confirm('Сбросить все правки текста и расположения к исходному виду?')) return;
+    textOverrides={}; manualPos={}; saveTxt(); savePos(); location.reload();
+  });
+})();
+</script>
+
+
+</body></html>
