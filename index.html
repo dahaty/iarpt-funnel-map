@@ -586,7 +586,7 @@ body.editing [contenteditable="true"]:focus{outline:2px solid var(--indigo); out
 </aside>
 
 <div class="hint" id="hint" style="opacity: 0;">Тяните — двигать · колесо/щипок — масштаб</div>
-<div id="editHint">Режим правки: кликните по тексту, чтобы изменить · тяните карточку за край, чтобы переместить · изменения сохраняются автоматически</div>
+<div id="editHint">Режим правки: кликните по тексту, чтобы изменить · тяните карточку за край, чтобы переместить · Cmd/Ctrl+Z — отменить · сохраняется автоматически</div>
 
 <script>
 /* ВОРОНКА ПРОДАЖ В ЧАТ-БОТЕ — Академия iARPT, Анна Чернигова
@@ -1054,6 +1054,14 @@ window.FUNNEL = {
 
   const canvas = document.getElementById('canvas');
   const svg = document.getElementById('connectors');
+
+  /* Файл был сохранён уже с готовой отрисовкой. Удаляем этот «снимок»,
+     чтобы скрипт не дорисовал второй комплект (дубли). <defs> со стрелками сохраняем. */
+  canvas.querySelectorAll('.node').forEach(n=>n.remove());
+  [...svg.querySelectorAll('path')].forEach(p=>p.remove());
+  canvas.querySelectorAll('.edgelabel,.condlabel,.condcard').forEach(p=>p.remove());
+  { const pn=document.getElementById('pnlist'); if(pn) pn.innerHTML=''; }
+
   const IC_IMG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="M21 15l-5-5L4.5 20.5"/></svg>';
   const IC_CLK='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>';
   const IC_CHK='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 12.5l4 4L19 7"/></svg>';
@@ -1510,18 +1518,70 @@ window.FUNNEL = {
   }
   let rdT=null; function scheduleRedraw(){ clearTimeout(rdT); rdT=setTimeout(()=>{ resizeCanvas(); drawConnectors(); },120); }
 
-  // text edits → persist
+  /* ----- история действий (отмена / возврат) ----- */
+  const undoStack=[], redoStack=[], MAX_HIST=300;
+  const editHintEl=document.getElementById('editHint');
+  const EDIT_HINT_TEXT=editHintEl?editHintEl.textContent:'';
+  let toastT=null;
+  function flashHint(msg){
+    if(!editHintEl) return;
+    editHintEl.textContent=msg; editHintEl.style.display='';
+    clearTimeout(toastT); toastT=setTimeout(()=>{ editHintEl.textContent=EDIT_HINT_TEXT; if(!editing) editHintEl.style.display='none'; },1100);
+  }
+  function pushHist(op){ undoStack.push(op); if(undoStack.length>MAX_HIST) undoStack.shift(); redoStack.length=0; }
+  function setTextValue(tid,html){
+    const el=canvas.querySelector('[data-tid="'+CSS.escape(tid)+'"]'); if(!el) return;
+    el.innerHTML=html; textOverrides[tid]=html; saveTxt();
+  }
+  function setNodePos(nid,pos){
+    const el=canvas.querySelector('[data-nid="'+CSS.escape(nid)+'"]'); if(!el) return;
+    el.style.left=pos.x+'px'; el.style.top=pos.y+'px'; el.dataset.moved='1';
+    manualPos[nid]=pos; savePos();
+  }
+  function undo(){
+    const op=undoStack.pop(); if(!op){ flashHint('Отменять нечего'); return; }
+    if(op.type==='text') setTextValue(op.tid,op.before);
+    else if(op.type==='move') setNodePos(op.nid,op.from);
+    redoStack.push(op); resizeCanvas(); drawConnectors(); flashHint('Отменено (Cmd/Ctrl+Z)');
+  }
+  function redo(){
+    const op=redoStack.pop(); if(!op){ flashHint('Возвращать нечего'); return; }
+    if(op.type==='text') setTextValue(op.tid,op.after);
+    else if(op.type==='move') setNodePos(op.nid,op.to);
+    undoStack.push(op); resizeCanvas(); drawConnectors(); flashHint('Возвращено');
+  }
+
+  // text edits → persist (на каждый ввод) + запись шага истории по завершении правки поля
   canvas.addEventListener('input', e=>{
     if(!editing) return;
     const el=e.target.closest('[data-tid]'); if(!el) return;
     textOverrides[el.dataset.tid]=el.innerHTML; saveTxt(); scheduleRedraw();
   });
-  // keep Enter as a line break, not a new block, inside editable text
-  canvas.addEventListener('keydown', e=>{
-    if(editing && e.key==='Enter' && e.target.closest('[contenteditable="true"]')){
-      // allow native behaviour (Shift+Enter / Enter both fine for our spans)
-    }
+  canvas.addEventListener('focusin', e=>{
+    if(!editing) return;
+    const el=e.target.closest('[data-tid]'); if(!el) return;
+    el.__before=el.innerHTML; // снимок до начала правки поля
   });
+  canvas.addEventListener('focusout', e=>{
+    if(!editing) return;
+    const el=e.target.closest('[data-tid]'); if(!el) return;
+    if(el.__before!=null && el.__before!==el.innerHTML)
+      pushHist({type:'text', tid:el.dataset.tid, before:el.__before, after:el.innerHTML});
+    el.__before=null;
+  });
+
+  // отмена/возврат — по физической клавише Z (работает и в русской раскладке)
+  document.addEventListener('keydown', e=>{
+    if(!editing) return;
+    if((e.metaKey||e.ctrlKey) && e.code==='KeyZ'){
+      e.preventDefault();
+      const af=document.activeElement;
+      if(af && af.isContentEditable) af.blur(); // зафиксировать правку текущего поля как шаг истории
+      if(e.shiftKey) redo(); else undo();
+    } else if(e.ctrlKey && e.code==='KeyY'){ // возврат в стиле Windows
+      e.preventDefault(); redo();
+    }
+  }, true);
 
   // drag to move cards
   canvas.addEventListener('mousedown', e=>{
@@ -1540,10 +1600,13 @@ window.FUNNEL = {
   });
   window.addEventListener('mouseup', ()=>{
     if(!drag) return;
-    drag.el.dataset.moved='1';
-    manualPos[drag.el.dataset.nid]={x:Math.round(drag.el.offsetLeft), y:Math.round(drag.el.offsetTop)};
-    savePos(); drag.el.classList.remove('dragging'); drag=null;
-    resizeCanvas(); drawConnectors();
+    const el=drag.el;
+    const from={x:Math.round(drag.x0), y:Math.round(drag.y0)};
+    const to={x:Math.round(el.offsetLeft), y:Math.round(el.offsetTop)};
+    el.dataset.moved='1'; manualPos[el.dataset.nid]=to; savePos();
+    el.classList.remove('dragging');
+    if(from.x!==to.x || from.y!==to.y) pushHist({type:'move', nid:el.dataset.nid, from, to});
+    drag=null; resizeCanvas(); drawConnectors();
   });
 
   // toolbar wiring
